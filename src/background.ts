@@ -1,5 +1,5 @@
 import { askAi } from "./ai.ts";
-import { assign, couldBelong, dwindled, isMisplaced, mayJoin, type Group, type OpenTab } from "./assign.ts";
+import { assign, couldBelong, dwindled, hasOutgrown, isMisplaced, mayJoin, type Group, type OpenTab } from "./assign.ts";
 import type { Vector } from "./embedder.ts";
 import type { SortRequest, SortResponse, SortResult } from "./messages.ts";
 import { identifyProject, normalise, parseCustomProjects, parseUrl, subjectOf, type Page } from "./pages.ts";
@@ -24,8 +24,8 @@ interface Memory {
   madeFor: Record<string, string>;
   /** Tab ID -> the site it showed when the user took it out of a group. */
   removedFrom: Record<string, string>;
-  /** Tab ID -> the group we put it in, as opposed to the user. */
-  placed: Record<string, number>;
+  /** Tab ID -> the group we put it in, as opposed to the user, and the page it showed then. */
+  placed: Record<string, { groupId: number; page: string }>;
   /** What Gemini Nano has already been asked, so it is not asked again. */
   asked: string[];
 }
@@ -67,6 +67,8 @@ async function describe(texts: string[]): Promise<{ vectors: Map<string, Vector>
 }
 
 const siteOf = (page: Page) => parseUrl(page)?.hostname ?? "";
+/** The address without its fragment, which only says where on the page you are. */
+const pageOf = (page: Page) => (page.url ?? "").replace(/#.*/, "");
 
 interface WindowState {
   /** Every ordinary tab in the window, grouped or not. */
@@ -76,6 +78,8 @@ interface WindowState {
   groups: Group[];
   /** Tabs in a group because we put them there. */
   placedByUs: OpenTab[];
+  /** Those of them that have since gone to another page. */
+  movedOn: OpenTab[];
 }
 
 /** Recognises groups we made before Chrome or the extension restarted. */
@@ -103,16 +107,20 @@ async function readWindow(windowId: number, requested: boolean): Promise<WindowS
   const tabs: OpenTab[] = [];
   const movable: OpenTab[] = [];
   const placedByUs: OpenTab[] = [];
+  const movedOn: OpenTab[] = [];
   for (const { id, url, title, groupId, pinned, status } of chromeTabs) {
     if (id === undefined || pinned || !parseUrl({ url })) continue;
     const tab: OpenTab = { id, url, title, groupId: groupId === UNGROUPED ? undefined : groupId };
     tabs.push(tab);
 
     if (tab.groupId !== undefined) {
-      if (memory.placed[id] !== groupId) continue;
+      const placed = memory.placed[id];
+      if (placed?.groupId !== groupId) continue;
       placedByUs.push(tab);
+      const hasMovedOn = status !== "loading" && placed.page !== pageOf(tab);
+      if (hasMovedOn) movedOn.push(tab);
       // Tabs we put in a broad group can move on to something more specific.
-      if (memory.madeFor[groupId]?.startsWith("topic:")) movable.push(tab);
+      if (hasMovedOn || memory.madeFor[groupId]?.startsWith("topic:")) movable.push(tab);
     } else if (requested || (status !== "loading" && memory.removedFrom[id] !== siteOf(tab))) {
       movable.push(tab);
     }
@@ -123,16 +131,16 @@ async function readWindow(windowId: number, requested: boolean): Promise<WindowS
     colour: group.color,
     madeFor: memory.madeFor[group.id],
   }));
-  return { tabs, movable, groups, placedByUs };
+  return { tabs, movable, groups, placedByUs, movedOn };
 }
 
-async function groupTabs(tabIds: number[], target: { groupId: number } | { windowId: number }): Promise<number> {
+async function groupTabs(tabs: OpenTab[], target: { groupId: number } | { windowId: number }): Promise<number> {
   const options = "groupId" in target ? target : { createProperties: target };
   const groupId = await whenTabsAreFree(() =>
-    chrome.tabs.group({ ...options, tabIds: tabIds as [number, ...number[]] }),
+    chrome.tabs.group({ ...options, tabIds: tabs.map(({ id }) => id) as [number, ...number[]] }),
   );
   const { placed } = await loadMemory();
-  for (const tabId of tabIds) placed[tabId] = groupId;
+  for (const tab of tabs) placed[tab.id] = { groupId, page: pageOf(tab) };
   await chrome.storage.session.set({ placed });
   return groupId;
 }
@@ -140,21 +148,23 @@ async function groupTabs(tabIds: number[], target: { groupId: number } | { windo
 /** Tabs we are ungrouping, so that we do not mistake it for the user's doing. */
 const releasing = new Set<number>();
 
+async function release(tabId: number): Promise<void> {
+  releasing.add(tabId);
+  try {
+    await whenTabsAreFree(() => chrome.tabs.ungroup(tabId));
+  } catch (error) {
+    releasing.delete(tabId);
+    throw error;
+  }
+}
+
 async function dissolveDwindled(windowId: number): Promise<void> {
   // Look again, because sorting has just moved tabs around.
   const { groups } = await readWindow(windowId, false);
   const tabs = await chrome.tabs.query({ windowId });
   for (const group of dwindled(groups, tabs)) {
     const last = tabs.find(({ groupId }) => groupId === group.id);
-    if (last?.id === undefined) continue;
-    const tabId = last.id;
-    releasing.add(tabId);
-    try {
-      await whenTabsAreFree(() => chrome.tabs.ungroup(tabId));
-    } catch (error) {
-      releasing.delete(tabId);
-      throw error;
-    }
+    if (last?.id !== undefined) await release(last.id);
   }
 }
 
@@ -165,7 +175,7 @@ async function sortWindow(windowId: number, requested: boolean, recheck = false)
   const settings = await loadSettings();
   if (!requested && !settings.automatic) return nothing;
 
-  const [{ tabs, movable, groups: allGroups, placedByUs }, known] = await Promise.all([
+  const [{ tabs, movable, groups: allGroups, placedByUs, movedOn }, known] = await Promise.all([
     readWindow(windowId, requested),
     loadKnownProjects(),
   ]);
@@ -194,22 +204,32 @@ async function sortWindow(windowId: number, requested: boolean, recheck = false)
   await rememberProjects(known, found);
 
   const plan = planWindow(movable, places, allGroups, { minTabs: settings.minTabs, resetColours: requested });
+  const tabsById = new Map(tabs.map((tab) => [tab.id, tab]));
+  const pick = (tabIds: number[]) => tabIds.map((id) => tabsById.get(id)!);
   let sorted = 0;
   for (const { groupId, colour } of plan.recolour) {
     await whenTabsAreFree(() => chrome.tabGroups.update(groupId, { color: colour }));
   }
   for (const { groupId, tabIds } of plan.join) {
-    await groupTabs(tabIds, { groupId });
+    await groupTabs(pick(tabIds), { groupId });
     sorted += tabIds.length;
   }
   const { madeFor } = await loadMemory();
   for (const { bucket, colour, tabIds } of plan.create) {
-    const groupId = await groupTabs(tabIds, { windowId });
+    const groupId = await groupTabs(pick(tabIds), { windowId });
     madeFor[groupId] = bucket.key;
     await chrome.storage.session.set({ madeFor });
     await whenTabsAreFree(() => chrome.tabGroups.update(groupId, { title: bucket.name, color: colour }));
     await rememberMadeGroup({ key: bucket.key, title: bucket.name, colour });
     sorted += tabIds.length;
+  }
+
+  // Tabs that have gone to something else, but have no better group to go to.
+  const moved = new Set([...plan.join, ...plan.create].flatMap(({ tabIds }) => tabIds));
+  for (const tab of movedOn) {
+    const group = groups.find(({ id }) => id === tab.groupId);
+    if (!group || moved.has(tab.id) || places.get(tab.id) === group.id) continue;
+    if (hasOutgrown(tab, group, tabs, vectors)) await release(tab.id);
   }
 
   // If the user wants groups of one, leave them be.
@@ -296,7 +316,7 @@ async function refine(windowId: number, recheck: boolean): Promise<void> {
       const group = groups[answers[index] ?? -1];
       const isUnchanged = now.movable.some(({ id, url }) => id === tab.id && url === tab.url);
       if (group && isPossible(tab, group) && isUnchanged && now.groups.some(({ id }) => id === group.id)) {
-        await groupTabs([tab.id], { groupId: group.id });
+        await groupTabs([tab], { groupId: group.id });
       }
     }
   });
@@ -350,13 +370,20 @@ async function rememberTitle({ id, title, color }: chrome.tabGroups.TabGroup): P
   }
 }
 
+/** Sorts again if a tab we grouped now shows something else. */
+async function checkMovedOn(tabId: number, tab: chrome.tabs.Tab): Promise<void> {
+  const placed = (await loadMemory()).placed[tabId];
+  if (placed?.groupId === tab.groupId && placed.page !== pageOf(tab)) sortSoon(tab.windowId);
+}
+
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.groupId === UNGROUPED) void enqueue(() => rememberRemoval({ ...tab, id: tabId }));
   // Its old group may have just one tab left.
   if (change.groupId !== undefined) sortSoon(tab.windowId);
-  if (tab.groupId !== UNGROUPED || tab.pinned) return;
+  if (tab.pinned) return;
   if (change.status === "complete" || change.title !== undefined || change.pinned === false) {
-    sortSoon(tab.windowId);
+    if (tab.groupId === UNGROUPED) sortSoon(tab.windowId);
+    else void checkMovedOn(tabId, tab);
   }
 });
 

@@ -133,6 +133,21 @@ export function isMisplaced(tab: OpenTab, groups: Group[], tabs: OpenTab[], vect
   return others.length > 0 && fit(vector, others) < UNRELATED_SCORE;
 }
 
+/**
+ * Whether the page a tab has moved on to clearly has no place in its group.
+ * Unclear pages get the benefit of the doubt, so that tabs do not hop about.
+ */
+export function hasOutgrown(tab: OpenTab, group: Group, tabs: OpenTab[], vectors: Map<string, Vector>): boolean {
+  if (isProven(tab, group)) return false;
+  if (identifyProject(tab)) return true;
+  const topic = classify(tab);
+  const own = topicOfGroup(group);
+  if (own) return topic !== null && topic !== own;
+  // Without the model, there is no telling what a project's other pages are about.
+  if (!vectors.has(subjectOf(tab))) return false;
+  return (topic !== null && !PROJECT_TOPICS.includes(topic.name)) || isMisplaced(tab, [group], tabs, vectors);
+}
+
 /** Titles other extensions give their groups, whatever our projects are called. */
 const RESERVED_TITLES = ["claude"];
 

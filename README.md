@@ -36,6 +36,7 @@ Tabs are sorted shortly after they load, and whenever you click the extension's 
 - Groups made by you or by other extensions, such as Claude, are never renamed, recoloured or dissolved. Tabs are only added to one if its name is exactly that of a topic or project, such as Homework, and never to one called Claude.
 - Pinned tabs and tabs you put in a group yourself are not moved.
 - Tabs the extension put in a broad group can move to a more specific one, so Travel can become Japan as you open more pages. Clicking the extension's button also corrects tabs it put in the wrong project.
+- If a tab the extension grouped goes to a page that clearly belongs elsewhere, such as from Sparx Maths to YouTube, it leaves the group. It stays if the new page is unclear.
 - If you take a tab out of a group, it stays out until it shows a different site or you click the extension's button.
 - If you rename a project's group, the new name is remembered.
 

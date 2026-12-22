@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assign, dwindled, mayJoin, type AssignOptions, type Group, type OpenTab } from "../src/assign.ts";
+import { assign, dwindled, hasOutgrown, mayJoin, type AssignOptions, type Group, type OpenTab } from "../src/assign.ts";
 import { planWindow } from "../src/plan.ts";
 import { ALL_COLOURS } from "../src/topics.ts";
 
@@ -130,4 +130,19 @@ test("only our own groups are dissolved when one tab is left", () => {
   ];
   const open = [{ groupId: 1 }, { groupId: 2 }, { groupId: 2 }, { groupId: 3 }, {}];
   assert.deepEqual(dwindled(groups, open).map(({ id }) => id), [1]);
+});
+
+test("a tab leaves its group only when its new page clearly belongs elsewhere", () => {
+  const homework: Group = { id: 1, title: "Homework", colour: "blue", madeFor: "topic:Homework" };
+  const project: Group = { id: 2, title: "alpha-app", colour: "red", madeFor: "project:alpha-app" };
+  const leaves = (group: Group, title: string, url: string) =>
+    hasOutgrown({ id: 9, title, url, groupId: group.id }, group, [], new Map());
+  assert.ok(leaves(homework, "Google Calendar - Schedule", "https://calendar.google.com/calendar/u/0/r"));
+  assert.ok(leaves(homework, "bro said theoretically - YouTube", "https://www.youtube.com/shorts/abc"));
+  assert.ok(!leaves(homework, "Biology flashcards", "https://quizlet.com/1"));
+  assert.ok(!leaves(homework, "Sign in", "https://accounts.example.com/"));
+  assert.ok(leaves(project, "me/beta-app", "https://github.com/me/beta-app"));
+  assert.ok(!leaves(project, "Issues", "https://github.com/me/alpha-app/issues"));
+  // Nothing to judge an unrelated page by when the model is unavailable.
+  assert.ok(!leaves(project, "Some video - YouTube", "https://www.youtube.com/watch?v=1"));
 });
