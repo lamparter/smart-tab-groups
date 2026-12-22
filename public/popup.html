@@ -15,6 +15,13 @@
       <input id="automatic" type="checkbox" />
     </label>
     <label>
+      Group by
+      <select id="detail">
+        <option value="projects">Project</option>
+        <option value="topics">Broad topic</option>
+      </select>
+    </label>
+    <label>
       Start a group at
       <select id="min-tabs">
         <option value="1">1 tab</option>
@@ -23,5 +30,24 @@
         <option value="4">4 tabs</option>
       </select>
     </label>
+    <label>
+      Use Gemini Nano
+      <input id="nano" type="checkbox" aria-describedby="nano-status" disabled />
+    </label>
+    <p id="nano-status" class="note"></p>
+    <details>
+      <summary>My projects</summary>
+      <p id="projects-help" class="note">
+        Projects are found automatically. To add your own, put one on each line, with words or sites to look for.
+      </p>
+      <textarea
+        id="projects"
+        rows="4"
+        spellcheck="false"
+        aria-label="My projects"
+        aria-describedby="projects-help"
+        placeholder="Garden: raised beds, rhs.org.uk"
+      ></textarea>
+    </details>
   </body>
 </html>

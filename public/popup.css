@@ -6,7 +6,7 @@
 }
 
 body {
-  width: 260px;
+  width: 280px;
   margin: 0;
   padding: 16px;
   font: 14px/1.4 system-ui, sans-serif;
@@ -67,4 +67,23 @@ input[type="checkbox"] {
   height: 18px;
   margin: 0;
   accent-color: var(--accent);
+}
+
+.note {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  resize: vertical;
 }

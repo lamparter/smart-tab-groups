@@ -1,4 +1,5 @@
 import type { SortRequest, SortResponse } from "./messages.ts";
+import { downloadNano, nanoStatus } from "./nano.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 
 function element<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -10,12 +11,19 @@ function element<T extends HTMLElement>(id: string, type: new () => T): T {
 const sortButton = element("sort", HTMLButtonElement);
 const status = element("status", HTMLParagraphElement);
 const automatic = element("automatic", HTMLInputElement);
+const detail = element("detail", HTMLSelectElement);
 const minTabs = element("min-tabs", HTMLSelectElement);
+const nano = element("nano", HTMLInputElement);
+const nanoNote = element("nano-status", HTMLParagraphElement);
+const projects = element("projects", HTMLTextAreaElement);
 
 function describe(response: SortResponse): string {
   if ("error" in response) return `Could not sort: ${response.error}`;
-  if (response.sorted === 0) return "Nothing new to group.";
-  return `Grouped ${response.sorted} ${response.sorted === 1 ? "tab" : "tabs"}.`;
+  const result =
+    response.sorted === 0
+      ? "Nothing new to group."
+      : `Grouped ${response.sorted} ${response.sorted === 1 ? "tab" : "tabs"}.`;
+  return response.smart ? result : `${result} The language model could not load, so only exact matches were used.`;
 }
 
 sortButton.addEventListener("click", async () => {
@@ -33,8 +41,51 @@ sortButton.addEventListener("click", async () => {
 });
 
 automatic.addEventListener("change", () => saveSettings({ automatic: automatic.checked }));
+detail.addEventListener("change", () => saveSettings({ detail: detail.value === "topics" ? "topics" : "projects" }));
 minTabs.addEventListener("change", () => saveSettings({ minTabs: Number(minTabs.value) }));
+
+// Popups close without warning, so save while typing.
+let typing: ReturnType<typeof setTimeout> | undefined;
+projects.addEventListener("input", () => {
+  clearTimeout(typing);
+  typing = setTimeout(() => saveSettings({ projects: projects.value }), 400);
+});
+
+async function showNano(): Promise<void> {
+  const available = await nanoStatus();
+  nano.disabled = available === "unavailable";
+  nanoNote.textContent = {
+    unavailable: "Not available in this browser or on this computer.",
+    downloadable: "Places unclear tabs and names groups. Turning it on downloads a large model once.",
+    downloading: "Chrome is downloading the model. Turn this on to follow its progress.",
+    available: "Places unclear tabs and names groups, on your device.",
+  }[available];
+}
+
+nano.addEventListener("change", async () => {
+  if (!nano.checked) {
+    await saveSettings({ nano: false });
+    return;
+  }
+  nano.disabled = true;
+  try {
+    // Creating a session is what starts the download, and it needs this click.
+    await downloadNano((fraction) => {
+      nanoNote.textContent = `Downloading… ${Math.round(fraction * 100)}%`;
+    });
+    await saveSettings({ nano: true });
+    await showNano();
+  } catch (error) {
+    nano.checked = false;
+    nano.disabled = false;
+    nanoNote.textContent = `Could not start Gemini Nano: ${error instanceof Error ? error.message : String(error)}`;
+  }
+});
 
 const settings = await loadSettings();
 automatic.checked = settings.automatic;
+detail.value = settings.detail;
 minTabs.value = String(settings.minTabs);
+nano.checked = settings.nano;
+projects.value = settings.projects;
+await showNano();
