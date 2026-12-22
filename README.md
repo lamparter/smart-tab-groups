@@ -29,7 +29,9 @@ Pages with no clear place are left ungrouped.
 
 ### What it leaves alone
 
-- A new group needs two related tabs by default. A single tab still joins a matching group that is already open, including one you made yourself.
+- A new group needs two related tabs by default. A single tab still joins a matching group that is already open.
+- When a group it made is down to one tab, that tab is ungrouped, unless you have set groups to start at one tab.
+- Groups made by you or by other extensions, such as Claude, are never renamed, recoloured or dissolved. Tabs are only added to one if its name is exactly that of a topic or project, such as Homework, and never to one called Claude.
 - Pinned tabs and tabs you put in a group yourself are not moved.
 - Tabs the extension put in a broad group can move to a more specific one, so Travel can become Japan as you open more pages. **Sort this window** also corrects tabs it put in the wrong project.
 - If you take a tab out of a group, it stays out until it shows a different site or you press **Sort this window**.
@@ -37,7 +39,7 @@ Pages with no clear place are left ungrouped.
 
 ### Colours
 
-Every group in a window gets a different colour. Topics have fixed colours, and a project aims for the same colour each time. Chrome only has nine group colours, so once all nine are in use no more groups are created.
+Every group the extension makes gets a colour that no other group in the window has. Topics have fixed colours, and a project aims for the same colour each time. Chrome only has nine group colours, so once all nine are in use no more groups are created.
 
 ### Gemini Nano
 
@@ -48,7 +50,7 @@ Chrome downloads the model once, and needs 22 GB of free space and a fairly powe
 
 ## Privacy
 
-Titles and addresses are only processed on your device, and the extension's security policy blocks it from connecting to anything else. It stores your settings and the names of up to 100 recent projects in Chrome's local extension storage.
+Titles and addresses are only processed on your device, and the extension's security policy blocks it from connecting to anything else. It stores your settings, the names of up to 100 recent projects, and the names and colours of up to 50 groups it made in Chrome's local extension storage.
 
 ## Development
 

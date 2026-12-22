@@ -13,7 +13,7 @@ export interface Group {
   id: number;
   title: string;
   colour: Colour;
-  /** Key of the bucket this group was made for, if the extension made it. */
+  /** Key of the bucket this group was made for. Only groups we made have one. */
   madeFor?: string;
 }
 
@@ -131,6 +131,28 @@ export function isMisplaced(tab: OpenTab, groups: Group[], tabs: OpenTab[], vect
   if (!group || !vector || topicOfGroup(group) || isProven(tab, group)) return false;
   const others = essenceOf(group, tabs, vectors, tab);
   return others.length > 0 && fit(vector, others) < UNRELATED_SCORE;
+}
+
+/** Titles other extensions give their groups, whatever our projects are called. */
+const RESERVED_TITLES = ["claude"];
+
+/**
+ * Whether we may add tabs to a group. Chrome does not say who made a group, so
+ * apart from our own, only those named exactly after a topic or project count.
+ */
+export function mayJoin(group: Group, projects: Project[]): boolean {
+  if (group.madeFor) return true;
+  const title = group.title.trim().toLowerCase();
+  if (RESERVED_TITLES.includes(title)) return false;
+  return (
+    topicOfGroup(group) !== undefined ||
+    projects.some(({ name, title: renamed }) => [name, renamed].some((text) => text?.toLowerCase() === title))
+  );
+}
+
+/** Our groups that are down to their last tab, which no longer needs one. */
+export function dwindled(groups: Group[], tabs: { groupId?: number }[]): Group[] {
+  return groups.filter((group) => group.madeFor && tabs.filter(({ groupId }) => groupId === group.id).length === 1);
 }
 
 export interface Assignment {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assign, type AssignOptions, type Group, type OpenTab } from "../src/assign.ts";
+import { assign, dwindled, mayJoin, type AssignOptions, type Group, type OpenTab } from "../src/assign.ts";
 import { planWindow } from "../src/plan.ts";
 import { ALL_COLOURS } from "../src/topics.ts";
 
@@ -86,14 +86,17 @@ test("picks another colour when the favourite is taken", () => {
 
 test("clashing groups are separated, keeping the user's own group as it was", () => {
   const groups: Group[] = [
-    { id: 1, title: "Homework", colour: "red" },
+    { id: 1, title: "Homework", colour: "red", madeFor: "topic:Homework" },
     { id: 2, title: "Recipes", colour: "red" },
   ];
   assert.deepEqual(sort([], groups).recolour, [{ groupId: 1, colour: "blue" }]);
+  // Groups we did not make are not ours to recolour, even if they clash.
+  const others = groups.map(({ madeFor: _, ...group }) => group);
+  assert.deepEqual(sort([], others, { resetColours: true }).recolour, []);
 });
 
 test("only an explicit sort resets colours that do not clash", () => {
-  const groups: Group[] = [{ id: 1, title: "Homework", colour: "red" }];
+  const groups: Group[] = [{ id: 1, title: "Homework", colour: "red", madeFor: "topic:Homework" }];
   assert.deepEqual(sort([], groups).recolour, []);
   assert.deepEqual(sort([], groups, { resetColours: true }).recolour, [{ groupId: 1, colour: "blue" }]);
 });
@@ -109,4 +112,22 @@ test("with too many projects, the biggest get the nine colours", () => {
 test("no group is created once every colour is taken", () => {
   const groups = ALL_COLOURS.map((colour, id): Group => ({ id, title: `Custom ${id}`, colour }));
   assert.deepEqual(sort(tabs(HOMEWORK, HOMEWORK), groups), NOTHING);
+});
+
+test("only our own groups, and those named after a topic or project, may be joined", () => {
+  const projects = [{ key: "project:alpha-app", name: "alpha-app", title: "Client work" }, { key: "project:claude", name: "claude" }];
+  const may = (title: string, madeFor?: string) => mayJoin({ id: 1, title, colour: "blue", madeFor }, projects);
+  assert.deepEqual(["Homework", "alpha-app", "client work"].map((title) => may(title)), [true, true, true]);
+  assert.deepEqual(["Claude", "✅ Claude", "⌛ alpha-app", "Recipes", ""].map((title) => may(title)), Array(5).fill(false));
+  assert.ok(may("Anything", "cluster:japan"));
+});
+
+test("only our own groups are dissolved when one tab is left", () => {
+  const groups: Group[] = [
+    { id: 1, title: "Japan", colour: "red", madeFor: "cluster:japan" },
+    { id: 2, title: "Travel", colour: "cyan", madeFor: "topic:Travel" },
+    { id: 3, title: "Claude", colour: "orange" },
+  ];
+  const open = [{ groupId: 1 }, { groupId: 2 }, { groupId: 2 }, { groupId: 3 }, {}];
+  assert.deepEqual(dwindled(groups, open).map(({ id }) => id), [1]);
 });

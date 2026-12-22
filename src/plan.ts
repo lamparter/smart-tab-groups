@@ -1,4 +1,4 @@
-import { groupFor, projectBucket, topicOfGroup, type Bucket, type Group, type OpenTab } from "./assign.ts";
+import { projectBucket, topicOfGroup, type Bucket, type Group, type OpenTab } from "./assign.ts";
 import { ALL_COLOURS, type Colour } from "./topics.ts";
 
 export interface Plan {
@@ -38,10 +38,9 @@ export function planWindow(
   for (const tab of tabs) {
     const place = places.get(tab.id);
     if (place === undefined) continue;
-    const groupId = typeof place === "number" ? place : groupFor(place, groups)?.id;
-    if (groupId !== undefined) {
-      if (groupId !== tab.groupId) joining.set(groupId, [...(joining.get(groupId) ?? []), tab.id]);
-    } else if (typeof place !== "number") {
+    if (typeof place === "number") {
+      if (place !== tab.groupId) joining.set(place, [...(joining.get(place) ?? []), tab.id]);
+    } else {
       const entry = wanted.get(place.key) ?? { bucket: place, tabIds: [] };
       entry.tabIds.push(tab.id);
       wanted.set(place.key, entry);
@@ -49,20 +48,21 @@ export function planWindow(
   }
   plan.join = [...joining].map(([groupId, tabIds]) => ({ groupId, tabIds }));
 
+  // Everyone else's groups keep their colours, and ours fit around them.
+  const ours = groups.filter((group) => group.madeFor);
+  const claimed = new Set(groups.filter((group) => !group.madeFor).map((group) => group.colour));
+
   // Chrome has nine colours, and every group needs its own, so the most
   // specific and then the largest new groups come first.
   const kind = ({ bucket }: { bucket: Bucket }) => KINDS.indexOf(bucket.key.split(":")[0]!);
   const creating = [...wanted.values()]
     .filter(({ tabIds }) => tabIds.length >= options.minTabs)
     .sort((a, b) => kind(a) - kind(b) || b.tabIds.length - a.tabIds.length)
-    .slice(0, Math.max(0, ALL_COLOURS.length - groups.length));
+    .slice(0, Math.max(0, ALL_COLOURS.length - claimed.size - ours.length));
 
-  // The user's own groups get first claim on the colours they already have.
-  const claimed = new Set<Colour>();
   const unsettled: Group[] = [];
-  const isOurs = (group: Group) => usualColours(group) !== undefined;
-  for (const group of [...groups.filter((group) => !isOurs(group)), ...groups.filter(isOurs)]) {
-    if ((options.resetColours && isOurs(group)) || claimed.has(group.colour)) unsettled.push(group);
+  for (const group of ours) {
+    if ((options.resetColours && usualColours(group)) || claimed.has(group.colour)) unsettled.push(group);
     else claimed.add(group.colour);
   }
 
