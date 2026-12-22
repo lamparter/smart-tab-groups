@@ -44,7 +44,9 @@ export function matchesSite(url: URL, rule: string): boolean {
     const name = escapeRegExp(host.slice(0, -2));
     return new RegExp(`(^|\\.)${name}\\.[a-z]{2,3}(\\.[a-z]{2})?$`).test(url.hostname);
   }
-  return url.hostname === host || url.hostname.endsWith(`.${host}`);
+  // A rule with a port, such as "localhost:3000", only matches that port.
+  const target = host.includes(":") ? url.host : url.hostname;
+  return target === host || target.endsWith(`.${host}`);
 }
 
 /**
