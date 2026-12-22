@@ -158,7 +158,7 @@ async function dissolveDwindled(windowId: number): Promise<void> {
   }
 }
 
-async function sortWindow(windowId: number, requested: boolean): Promise<SortResult> {
+async function sortWindow(windowId: number, requested: boolean, recheck = false): Promise<SortResult> {
   const nothing: SortResult = { sorted: 0 };
   const window = await chrome.windows.get(windowId);
   if (window.type !== "normal") return nothing;
@@ -216,7 +216,7 @@ async function sortWindow(windowId: number, requested: boolean): Promise<SortRes
   if (settings.minTabs > 1) await dissolveDwindled(windowId);
 
   if (settings.nano && settings.detail === "projects") {
-    refineSoon(windowId, requested);
+    refineSoon(windowId, recheck);
   }
   return { sorted, problem };
 }
@@ -230,23 +230,23 @@ const MAX_REMEMBERED_QUESTIONS = 500;
 
 const refining = new Map<number, ReturnType<typeof setTimeout>>();
 
-function refineSoon(windowId: number, requested: boolean): void {
+function refineSoon(windowId: number, recheck: boolean): void {
   clearTimeout(refining.get(windowId));
   const start = () => {
     refining.delete(windowId);
-    refine(windowId, requested).catch((error: unknown) => console.debug("Could not refine window", windowId, error));
+    refine(windowId, recheck).catch((error: unknown) => console.debug("Could not refine window", windowId, error));
   };
-  refining.set(windowId, setTimeout(start, requested ? 0 : NANO_QUIET_MS));
+  refining.set(windowId, setTimeout(start, recheck ? 0 : NANO_QUIET_MS));
 }
 
 /**
  * Has Gemini Nano name new groups and place unclear tabs. It takes seconds, so
  * it runs after the fast sort, outside the queue, and rechecks before acting.
  */
-async function refine(windowId: number, requested: boolean): Promise<void> {
+async function refine(windowId: number, recheck: boolean): Promise<void> {
   const { madeFor, asked: remembered } = await loadMemory();
   const asked = new Set(remembered);
-  const isNew = (question: string) => requested || !asked.has(question);
+  const isNew = (question: string) => recheck || !asked.has(question);
   const before = await readWindow(windowId, false);
   const titlesIn = (groupId: number) =>
     before.tabs.filter((tab) => tab.groupId === groupId).map(subjectOf).slice(0, MAX_NANO_TITLES);
@@ -264,7 +264,7 @@ async function refine(windowId: number, requested: boolean): Promise<void> {
     .filter((tab) => tab.groupId === undefined && isNew(placeQuestion(tab)))
     .filter((tab) => groups.some((group) => isPossible(tab, group)))
     .slice(0, MAX_NANO_TABS);
-  if (!requested && unclear.length < MIN_NANO_TABS) unclear = [];
+  if (!recheck && unclear.length < MIN_NANO_TABS) unclear = [];
   if (unnamed.length === 0 && unclear.length === 0) return;
 
   // Nothing is marked as asked while on battery, so it is all done later.
@@ -398,7 +398,7 @@ onSettingsChanged(() => void sortEveryWindow());
 chrome.runtime.onMessage.addListener(
   (request: SortRequest, _sender, respond: (response: SortResponse) => void) => {
     if (request.type !== "sort") return;
-    enqueue(() => sortWindow(request.windowId, true)).then(
+    enqueue(() => sortWindow(request.windowId, true, request.recheck)).then(
       (result) => respond(result),
       (error: unknown) => respond({ error: error instanceof Error ? error.message : String(error) }),
     );

@@ -27,14 +27,16 @@ It tries the surest evidence first:
 
 Pages with no clear place are left ungrouped.
 
+Tabs are sorted shortly after they load, and whenever you click the extension's button. The popup that opens has the settings, and a **Sort this window** button to sort again.
+
 ### What it leaves alone
 
 - A new group needs two related tabs by default. A single tab still joins a matching group that is already open.
 - When a group it made is down to one tab, that tab is ungrouped, unless you have set groups to start at one tab.
 - Groups made by you or by other extensions, such as Claude, are never renamed, recoloured or dissolved. Tabs are only added to one if its name is exactly that of a topic or project, such as Homework, and never to one called Claude.
 - Pinned tabs and tabs you put in a group yourself are not moved.
-- Tabs the extension put in a broad group can move to a more specific one, so Travel can become Japan as you open more pages. **Sort this window** also corrects tabs it put in the wrong project.
-- If you take a tab out of a group, it stays out until it shows a different site or you press **Sort this window**.
+- Tabs the extension put in a broad group can move to a more specific one, so Travel can become Japan as you open more pages. Clicking the extension's button also corrects tabs it put in the wrong project.
+- If you take a tab out of a group, it stays out until it shows a different site or you click the extension's button.
 - If you rename a project's group, the new name is remembered.
 
 ### Colours
@@ -45,7 +47,7 @@ Every group the extension makes gets a colour that no other group in the window 
 
 Turning on **Use Gemini Nano** in the popup lets [Chrome's built-in model](https://developer.chrome.com/docs/ai/get-started) place tabs that are still unclear and give better names to groups made from a shared subject. Its choices are checked against the fast model, and refused if the tab has nothing in common with the group. It works in the background after the fast sort.
 
-It uses a lot of power, so by default it only runs while your computer is plugged in. It also waits for a quiet moment with at least three unclear tabs, and asks about each tab once. **Sort this window** makes it look again straight away.
+It uses a lot of power, so by default it only runs while your computer is plugged in. It also waits for a quiet moment with at least three unclear tabs, and asks about each tab once. Pressing **Sort this window** in the popup makes it look again straight away.
 Chrome downloads the model once, and needs 22 GB of free space and a fairly powerful computer.
 
 ## Privacy

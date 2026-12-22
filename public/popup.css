@@ -1,94 +1,327 @@
+/* Material 3 Expressive, in the colours of Chrome's default theme. */
 :root {
   color-scheme: light dark;
-  --accent: light-dark(#1a5fd0, #a8c7fa);
-  --on-accent: light-dark(#fff, #062e6f);
-  --muted: light-dark(#5f6368, #9aa0a6);
+  --primary: light-dark(#0b57d0, #a8c7fa);
+  --on-primary: light-dark(#fff, #062e6f);
+  --secondary-container: light-dark(#c2e7ff, #004a77);
+  --on-secondary-container: light-dark(#001d35, #c2e7ff);
+  --surface: light-dark(#fff, #1f1f1f);
+  --card: light-dark(#f0f4f9, #282a2c);
+  --control: light-dark(#dde3ea, #3c4043);
+  --on-surface: light-dark(#1f1f1f, #e3e3e3);
+  --muted: light-dark(#444746, #c4c7c5);
+  --outline: light-dark(#747775, #8e918f);
+
+  /* Slightly overshoots, like Material's expressive springs. */
+  --spring: 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --effect: 150ms ease-out;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
-  width: 280px;
+  width: 336px;
   margin: 0;
-  padding: 16px;
-  font: 14px/1.4 system-ui, sans-serif;
+  padding: 12px 16px 16px;
+  background: var(--surface);
+  color: var(--on-surface);
+  font: 14px/20px system-ui, sans-serif;
 }
 
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0 0 12px;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
-}
-
-button {
-  width: 100%;
-  padding: 9px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-button:hover {
-  filter: brightness(1.1);
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: default;
+  line-height: 24px;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
-#status {
-  min-height: 1.4em;
-  margin: 8px 0;
-  overflow-wrap: anywhere;
-  color: var(--muted);
+/* Main button: a pill that squares off while pressed. */
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-radius var(--spring), background-color var(--effect);
 }
 
-label {
+button:hover {
+  background: color-mix(in srgb, var(--primary), var(--on-primary) 8%);
+}
+
+button:active,
+button:disabled {
+  border-radius: 12px;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+button:disabled svg {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+#status {
+  min-height: 20px;
+  margin: 6px 0 10px;
+  color: var(--muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Settings: rows in a card, with large corners only on the outside. */
+.card {
+  display: grid;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.card + .card {
+  margin-top: 8px;
+}
+
+.row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 36px;
+  gap: 12px;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 12px 8px 16px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--card);
 }
 
-label[hidden] {
+.row[hidden] {
   display: none;
 }
 
-select {
-  padding: 4px;
-  font: inherit;
-}
-
-input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--accent);
+.text {
+  flex: 1;
 }
 
 .note {
-  margin: 0 0 8px;
+  display: block;
+  margin: 0;
   color: var(--muted);
   font-size: 12px;
+  line-height: 16px;
+}
+
+legend {
+  float: left;
+  flex: 1;
+  padding: 0;
+}
+
+/* Switches */
+[role="switch"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border: 2px solid var(--outline);
+  border-radius: 16px;
+  background: var(--control);
+  cursor: pointer;
+  transition: background-color var(--effect), border-color var(--effect);
+}
+
+[role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--outline);
+  translate: -50% -50%;
+  transition: left var(--spring), width var(--spring), height var(--spring), background-color var(--effect);
+}
+
+[role="switch"]:checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+[role="switch"]:checked::before {
+  left: 34px;
+  width: 24px;
+  height: 24px;
+  background: var(--on-primary);
+}
+
+[role="switch"]:active:not(:disabled)::before {
+  width: 28px;
+  height: 28px;
+}
+
+[role="switch"]:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Connected buttons: the chosen one rounds into a pill. */
+.buttons {
+  display: flex;
+  gap: 2px;
+}
+
+.buttons label {
+  display: grid;
+  position: relative;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--control);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-radius var(--spring), background-color var(--effect);
+}
+
+.buttons label:first-child {
+  border-start-start-radius: 18px;
+  border-end-start-radius: 18px;
+}
+
+.buttons label:last-child {
+  border-start-end-radius: 18px;
+  border-end-end-radius: 18px;
+}
+
+.buttons label:hover {
+  background: color-mix(in srgb, var(--control), var(--on-surface) 8%);
+}
+
+.buttons label:active {
+  border-radius: 6px;
+}
+
+.buttons label:has(:checked) {
+  border-radius: 18px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.buttons label:has(:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.buttons input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* My projects */
+details.row {
+  display: block;
+  padding: 0;
 }
 
 summary {
-  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: 4px 4px 20px 20px;
+  list-style: none;
   cursor: pointer;
 }
 
+summary:focus-visible {
+  outline-offset: -4px;
+}
+
+summary svg {
+  transition: rotate var(--spring);
+}
+
+[open] > summary svg {
+  rotate: 180deg;
+}
+
+details .note {
+  padding: 0 16px 8px;
+}
+
 textarea {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 8px;
+  display: block;
+  width: calc(100% - 24px);
+  margin: 0 12px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
   font: inherit;
   resize: vertical;
+}
+
+textarea:focus-visible {
+  outline-offset: -1px;
+}
+
+textarea::placeholder {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+
+  button:disabled svg {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [role="switch"]::before {
+    background: ButtonText;
+  }
+
+  [role="switch"]:checked::before,
+  .buttons label:has(:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }

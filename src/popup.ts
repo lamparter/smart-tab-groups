@@ -11,13 +11,24 @@ function element<T extends HTMLElement>(id: string, type: new () => T): T {
 const sortButton = element("sort", HTMLButtonElement);
 const status = element("status", HTMLParagraphElement);
 const automatic = element("automatic", HTMLInputElement);
-const detail = element("detail", HTMLSelectElement);
-const minTabs = element("min-tabs", HTMLSelectElement);
 const nano = element("nano", HTMLInputElement);
-const nanoNote = element("nano-status", HTMLParagraphElement);
+const nanoNote = element("nano-status", HTMLSpanElement);
 const batteryRow = element("battery-row", HTMLLabelElement);
 const nanoOnBattery = element("nano-battery", HTMLInputElement);
 const projects = element("projects", HTMLTextAreaElement);
+
+/** The buttons for a setting with a few choices. */
+function choices(name: string): HTMLInputElement[] {
+  return [...document.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
+}
+
+function onChoice(name: string, save: (value: string) => void): void {
+  for (const input of choices(name)) input.addEventListener("change", () => save(input.value));
+}
+
+function choose(name: string, value: string): void {
+  for (const input of choices(name)) input.checked = input.value === value;
+}
 
 function describe(response: SortResponse): string {
   if ("error" in response) return `Could not sort: ${response.error}`;
@@ -30,23 +41,25 @@ function describe(response: SortResponse): string {
     : result;
 }
 
-sortButton.addEventListener("click", async () => {
+async function sort(recheck: boolean): Promise<void> {
   sortButton.disabled = true;
   status.textContent = "Sorting…";
   try {
     const window = await chrome.windows.getCurrent();
-    const request: SortRequest = { type: "sort", windowId: window.id! };
+    const request: SortRequest = { type: "sort", windowId: window.id!, recheck };
     status.textContent = describe(await chrome.runtime.sendMessage<SortRequest, SortResponse>(request));
   } catch (error) {
     status.textContent = describe({ error: String(error) });
   } finally {
     sortButton.disabled = false;
   }
-});
+}
+
+sortButton.addEventListener("click", () => sort(true));
 
 automatic.addEventListener("change", () => saveSettings({ automatic: automatic.checked }));
-detail.addEventListener("change", () => saveSettings({ detail: detail.value === "topics" ? "topics" : "projects" }));
-minTabs.addEventListener("change", () => saveSettings({ minTabs: Number(minTabs.value) }));
+onChoice("detail", (value) => saveSettings({ detail: value === "topics" ? "topics" : "projects" }));
+onChoice("min-tabs", (value) => saveSettings({ minTabs: Number(value) }));
 
 // Popups close without warning, so save while typing.
 let typing: ReturnType<typeof setTimeout> | undefined;
@@ -96,10 +109,13 @@ nano.addEventListener("change", async () => {
   }
 });
 
+// Pressing the extension's button is a request to sort.
+void sort(false);
+
 const settings = await loadSettings();
 automatic.checked = settings.automatic;
-detail.value = settings.detail;
-minTabs.value = String(settings.minTabs);
+choose("detail", settings.detail);
+choose("min-tabs", String(settings.minTabs));
 nano.checked = settings.nano;
 nanoOnBattery.checked = settings.nanoOnBattery;
 projects.value = settings.projects;

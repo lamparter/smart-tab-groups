@@ -3,6 +3,8 @@ import type { Vector } from "./embedder.ts";
 export interface SortRequest {
   type: "sort";
   windowId: number;
+  /** Ask Gemini Nano again about tabs it has already considered. */
+  recheck: boolean;
 }
 
 export interface SortResult {

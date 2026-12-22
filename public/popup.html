@@ -7,51 +7,84 @@
     <script type="module" src="popup.js"></script>
   </head>
   <body>
-    <h1>Smart Tab Groups</h1>
-    <button id="sort" type="button">Sort this window</button>
+    <h1><img src="icons/48.png" alt="" width="24" height="24" />Smart Tab Groups</h1>
+
+    <button id="sort" type="button">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path
+          d="M12 4a8 8 0 0 1 7.4 5M20 4v5h-5M12 20a8 8 0 0 1-7.4-5M4 20v-5h5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      Sort this window
+    </button>
     <p id="status" role="status"></p>
-    <label>
-      Sort tabs as I open them
-      <input id="automatic" type="checkbox" />
-    </label>
-    <label>
-      Group by
-      <select id="detail">
-        <option value="projects">Project</option>
-        <option value="topics">Broad topic</option>
-      </select>
-    </label>
-    <label>
-      Start a group at
-      <select id="min-tabs">
-        <option value="1">1 tab</option>
-        <option value="2">2 tabs</option>
-        <option value="3">3 tabs</option>
-        <option value="4">4 tabs</option>
-      </select>
-    </label>
-    <label>
-      Use Gemini Nano
-      <input id="nano" type="checkbox" aria-describedby="nano-status" disabled />
-    </label>
-    <p id="nano-status" class="note"></p>
-    <label id="battery-row" hidden>
-      Use it on battery too
-      <input id="nano-battery" type="checkbox" />
-    </label>
-    <details>
-      <summary>My projects</summary>
-      <p id="projects-help" class="note">
-        Projects are found automatically. To add your own, put one on each line, with words or sites to look for.
-      </p>
-      <textarea
-        id="projects"
-        rows="4"
-        spellcheck="false"
-        aria-label="My projects"
-        aria-describedby="projects-help"
-        placeholder="Garden: raised beds, rhs.org.uk"
-      ></textarea>
-    </details>
+
+    <div class="card">
+      <label class="row">
+        <span class="text">Sort tabs as I open them</span>
+        <input id="automatic" type="checkbox" role="switch" />
+      </label>
+      <fieldset class="row">
+        <legend>Group by</legend>
+        <div class="buttons">
+          <label><input type="radio" name="detail" value="projects" />Project</label>
+          <label><input type="radio" name="detail" value="topics" />Topic</label>
+        </div>
+      </fieldset>
+      <fieldset class="row">
+        <legend>Minimum tabs</legend>
+        <div class="buttons">
+          <label><input type="radio" name="min-tabs" value="1" />1</label>
+          <label><input type="radio" name="min-tabs" value="2" />2</label>
+          <label><input type="radio" name="min-tabs" value="3" />3</label>
+          <label><input type="radio" name="min-tabs" value="4" />4</label>
+        </div>
+      </fieldset>
+    </div>
+
+    <div class="card">
+      <label class="row">
+        <span class="text">
+          <span id="nano-label">Use Gemini Nano</span>
+          <span id="nano-status" class="note"></span>
+        </span>
+        <input
+          id="nano"
+          type="checkbox"
+          role="switch"
+          aria-labelledby="nano-label"
+          aria-describedby="nano-status"
+          disabled
+        />
+      </label>
+      <label id="battery-row" class="row" hidden>
+        <span class="text">Use it on battery too</span>
+        <input id="nano-battery" type="checkbox" role="switch" />
+      </label>
+      <details class="row">
+        <summary>
+          My projects
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </summary>
+        <p id="projects-help" class="note">
+          Projects are found automatically. To add your own, put one on each line, with words or sites to look for.
+        </p>
+        <textarea
+          id="projects"
+          rows="3"
+          spellcheck="false"
+          aria-label="My projects"
+          aria-describedby="projects-help"
+          placeholder="Garden: raised beds, rhs.org.uk"
+        ></textarea>
+      </details>
+    </div>
   </body>
 </html>
