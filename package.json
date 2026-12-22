@@ -9,15 +9,18 @@
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
     "typecheck": "tsc",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test \"test/*.test.ts\"",
+    "fetch-model": "node scripts/fetch-model.mjs"
   },
   "engines": {
     "node": ">=22.18"
   },
   "devDependencies": {
+    "@huggingface/tokenizers": "^0.3.0",
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "onnxruntime-web": "^1.31.1",
     "typescript": "^7.1.2"
   }
 }
