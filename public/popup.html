@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Smart Tab Groups</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <h1>Smart Tab Groups</h1>
+    <button id="sort" type="button">Sort this window</button>
+    <p id="status" role="status"></p>
+    <label>
+      Sort tabs as I open them
+      <input id="automatic" type="checkbox" />
+    </label>
+    <label>
+      Start a group at
+      <select id="min-tabs">
+        <option value="1">1 tab</option>
+        <option value="2">2 tabs</option>
+        <option value="3">3 tabs</option>
+        <option value="4">4 tabs</option>
+      </select>
+    </label>
+  </body>
+</html>
