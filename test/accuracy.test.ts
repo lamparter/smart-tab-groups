@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import * as ort from "onnxruntime-web/wasm";
-import { assign, couldBelong, isMisplaced, type Group, type OpenTab } from "../src/assign.ts";
+import { assign, couldBelong, hasOutgrown, isMisplaced, type Group, type OpenTab } from "../src/assign.ts";
 import { Embedder } from "../src/embedder.ts";
 import { subjectOf } from "../src/pages.ts";
 
@@ -123,4 +123,53 @@ test("keeps a trip apart from the only project open", { skip: !existsSync(MODEL)
   assert.deepEqual(all.filter((tab) => isMisplaced(tab, [group], all, vectors)), wrong);
   // They do not drag a third page in after them.
   assert.deepEqual(names([trip[2]!], [group], all), []);
+});
+
+test("looking again takes out only tabs that clearly do not belong", { skip: !existsSync(MODEL) && "model not downloaded" }, async () => {
+  /** Pages marked with a cross should be taken out. */
+  const windows: [Group, [title: string, url: string][]][] = [
+    [{ id: 1, title: "Homework", colour: "blue", madeFor: "topic:Homework" }, [
+      ["Sparx Maths", "https://maths.sparx-learning.com/student"],
+      ["Satchel One", "https://www.satchelone.com/todos"],
+      ["what is the pythagoras theorem - Google Search", "https://www.google.com/search?q=what+is+the+pythagoras+theorem"],
+      ["gcse aqa combined science past papers - Google Search", "https://www.google.com/search?q=gcse+aqa+combined+science+past+papers"],
+      ["History notes - Google Docs", "https://docs.google.com/document/d/1"],
+      ["English essay plan - Google Docs", "https://docs.google.com/document/d/2"],
+      ["WW2 causes - Google Docs", "https://docs.google.com/document/d/3"],
+      ["Cells and organelles - Google Slides", "https://docs.google.com/presentation/d/4"],
+      ["Physics equations - Notion", "https://www.notion.so/5"],
+      ["Sign in", "https://accounts.example.com/"],
+      ["✗ My Drive - Google Drive", "https://drive.google.com/drive/my-drive"],
+      ["✗ Inbox (3) - Gmail", "https://mail.google.com/mail/u/0/"],
+      ["✗ general - Slack", "https://app.slack.com/client/1"],
+      ["✗ Google Calendar - Schedule starting Tuesday 22 December 2026", "https://calendar.google.com/calendar/u/0/r"],
+      ['✗ bro said "theoretically" (pt 1) - YouTube', "https://www.youtube.com/shorts/abc"],
+      ["✗ me/alpha-app", "https://github.com/me/alpha-app"],
+    ]],
+    [{ id: 2, title: "Japan 2027", colour: "cyan", madeFor: "cluster:japan" }, [
+      ["Direct flights to Japan | Book now | Virgin Atlantic", "https://www.virginatlantic.com/japan"],
+      ["Japan Airlines (JAL) - Flight tickets, Reservations", "https://www.jal.co.jp/uk/en/"],
+      ["Cheap hotels in Tokyo", "https://www.booking.com/tokyo"],
+      ["What to do in japan january 2027 - Google Search", "https://www.google.com/search?q=What+to+do+in+japan+january+2027"],
+      ["✗ Netflix", "https://www.netflix.com/browse"],
+      ["✗ Fortnite gameplay highlights - YouTube", "https://www.youtube.com/watch?v=1"],
+    ]],
+    [{ id: 3, title: "weather-station", colour: "red", madeFor: "project:weather-station" }, [
+      ["lamparter/weather-station: Raspberry Pi weather station", "https://github.com/lamparter/weather-station"],
+      ["Raspberry Pi temperature sensor wiring guide", "https://pimylifeup.com/sensor"],
+      ["Grafana dashboard for temperature and humidity data", "https://grafana.com/dashboards/1"],
+      ["✗ lamparter/smart-tab-groups", "https://github.com/lamparter/smart-tab-groups"],
+      ["✗ Netflix", "https://www.netflix.com/browse"],
+    ]],
+  ];
+  for (const [group, pages] of windows) {
+    const tabs = pages.map(([title, url], id): OpenTab => ({ id, title: title.replace("✗ ", ""), url, groupId: group.id }));
+    const texts = [group.title, ...tabs.map(subjectOf)];
+    const embedded = await (await getEmbedder()).embed(texts);
+    const vectors = new Map(texts.map((text, index) => [text, embedded[index]!]));
+    assert.deepEqual(
+      tabs.filter((tab) => hasOutgrown(tab, group, tabs, vectors)).map(({ title }) => title),
+      pages.filter(([title]) => title.startsWith("✗ ")).map(([title]) => title.slice(2)),
+    );
+  }
 });

@@ -32,10 +32,12 @@ function choose(name: string, value: string): void {
 
 function describe(response: SortResponse): string {
   if ("error" in response) return `Could not sort: ${response.error}`;
+  const count = (tabs: number) => `${tabs} ${tabs === 1 ? "tab" : "tabs"}`;
+  const { sorted, removed } = response;
   const result =
-    response.sorted === 0
-      ? "Nothing new to group."
-      : `Grouped ${response.sorted} ${response.sorted === 1 ? "tab" : "tabs"}.`;
+    [sorted > 0 && `Grouped ${count(sorted)}.`, removed > 0 && `Ungrouped ${count(removed)}.`]
+      .filter(Boolean)
+      .join(" ") || "Nothing new to group.";
   return response.problem
     ? `${result} Only exact matches were used, because the language model failed: ${response.problem}`
     : result;

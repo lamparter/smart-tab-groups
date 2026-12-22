@@ -1,7 +1,7 @@
-import { classify } from "./classify.ts";
+import { classify, matchesSite } from "./classify.ts";
 import type { Vector } from "./embedder.ts";
 import {
-  identifyLocalServer, identifyProject, matchesCustomProject, mentions, normalise, subjectOf,
+  identifyLocalServer, identifyProject, matchesCustomProject, mentions, normalise, parseUrl, subjectOf,
   type CustomProject, type Page, type Project,
 } from "./pages.ts";
 import { closest, cluster, fit, nameCluster } from "./similarity.ts";
@@ -133,19 +133,41 @@ export function isMisplaced(tab: OpenTab, groups: Group[], tabs: OpenTab[], vect
   return others.length > 0 && fit(vector, others) < UNRELATED_SCORE;
 }
 
+/** Sites whose documents can be about anything, so only the title counts. */
+const DOCUMENT_SITES = ["docs.google.com", "notion.so", "notion.com", "onedrive.live.com", "sharepoint.com", "onenote.com"];
+
+function clearTopic(tab: OpenTab): Topic | null {
+  const url = parseUrl(tab);
+  const isDocument = url !== null && DOCUMENT_SITES.some((site) => matchesSite(url, site));
+  return classify(isDocument ? { url: "https://document.invalid/", title: subjectOf(tab) } : tab);
+}
+
 /**
- * Whether the page a tab has moved on to clearly has no place in its group.
- * Unclear pages get the benefit of the doubt, so that tabs do not hop about.
+ * Whether the page a tab now shows clearly has no place in its group. Unclear
+ * pages get the benefit of the doubt, so that tabs do not hop about.
  */
 export function hasOutgrown(tab: OpenTab, group: Group, tabs: OpenTab[], vectors: Map<string, Vector>): boolean {
   if (isProven(tab, group)) return false;
-  if (identifyProject(tab)) return true;
-  const topic = classify(tab);
+  const topic = clearTopic(tab);
   const own = topicOfGroup(group);
-  if (own) return topic !== null && topic !== own;
-  // Without the model, there is no telling what a project's other pages are about.
-  if (!vectors.has(subjectOf(tab))) return false;
-  return (topic !== null && !PROJECT_TOPICS.includes(topic.name)) || isMisplaced(tab, [group], tabs, vectors);
+  if (own) return topic !== null && topic !== own && classify(tab) !== own;
+
+  const isProject = group.madeFor?.startsWith("project:") ?? false;
+  if (isProject && identifyProject(tab)) return true;
+  // Without the model, there is no telling what the group's other pages are about.
+  const vector = vectors.get(subjectOf(tab));
+  if (!vector) return false;
+  if (isMisplaced(tab, [group], tabs, vectors)) return true;
+  if (topic === null || PROJECT_TOPICS.includes(topic.name)) return false;
+  // Flights belong in a group about Japan if travel is what most of its pages are about.
+  const counts = new Map<Topic | null, number>();
+  for (const other of tabs) {
+    if (other.groupId === group.id) counts.set(classify(other), (counts.get(classify(other)) ?? 0) + 1);
+  }
+  counts.delete(null);
+  const count = counts.get(topic) ?? 0;
+  if (count > 1 && count === Math.max(...counts.values())) return false;
+  return fit(vector, essenceOf(group, tabs, vectors, tab)) < OTHER_TOPIC_JOIN_SCORE;
 }
 
 /** Titles other extensions give their groups, whatever our projects are called. */

@@ -80,6 +80,8 @@ interface WindowState {
   placedByUs: OpenTab[];
   /** Those of them that have since gone to another page. */
   movedOn: OpenTab[];
+  /** Tabs in groups we made, whoever put them there. */
+  inOurGroups: OpenTab[];
 }
 
 /** Recognises groups we made before Chrome or the extension restarted. */
@@ -108,12 +110,14 @@ async function readWindow(windowId: number, requested: boolean): Promise<WindowS
   const movable: OpenTab[] = [];
   const placedByUs: OpenTab[] = [];
   const movedOn: OpenTab[] = [];
+  const inOurGroups: OpenTab[] = [];
   for (const { id, url, title, groupId, pinned, status } of chromeTabs) {
     if (id === undefined || pinned || !parseUrl({ url })) continue;
     const tab: OpenTab = { id, url, title, groupId: groupId === UNGROUPED ? undefined : groupId };
     tabs.push(tab);
 
     if (tab.groupId !== undefined) {
+      if (status !== "loading" && memory.madeFor[groupId]) inOurGroups.push(tab);
       const placed = memory.placed[id];
       if (placed?.groupId !== groupId) continue;
       placedByUs.push(tab);
@@ -131,7 +135,7 @@ async function readWindow(windowId: number, requested: boolean): Promise<WindowS
     colour: group.color,
     madeFor: memory.madeFor[group.id],
   }));
-  return { tabs, movable, groups, placedByUs, movedOn };
+  return { tabs, movable, groups, placedByUs, movedOn, inOurGroups };
 }
 
 async function groupTabs(tabs: OpenTab[], target: { groupId: number } | { windowId: number }): Promise<number> {
@@ -169,13 +173,13 @@ async function dissolveDwindled(windowId: number): Promise<void> {
 }
 
 async function sortWindow(windowId: number, requested: boolean, recheck = false): Promise<SortResult> {
-  const nothing: SortResult = { sorted: 0 };
+  const nothing: SortResult = { sorted: 0, removed: 0 };
   const window = await chrome.windows.get(windowId);
   if (window.type !== "normal") return nothing;
   const settings = await loadSettings();
   if (!requested && !settings.automatic) return nothing;
 
-  const [{ tabs, movable, groups: allGroups, placedByUs, movedOn }, known] = await Promise.all([
+  const [{ tabs, movable, groups: allGroups, placedByUs, movedOn, inOurGroups }, known] = await Promise.all([
     readWindow(windowId, requested),
     loadKnownProjects(),
   ]);
@@ -183,7 +187,7 @@ async function sortWindow(windowId: number, requested: boolean, recheck = false)
   const open = tabs.map(identifyProject).filter((project) => project !== null);
   const groups = allGroups.filter((group) => mayJoin(group, [...custom, ...known, ...open]));
 
-  const wantsVectors = settings.detail === "projects" && (movable.length > 0 || (requested && placedByUs.length > 0));
+  const wantsVectors = settings.detail === "projects" && (movable.length > 0 || (requested && placedByUs.length > 0) || (recheck && inOurGroups.length > 0));
   const { vectors, problem } = wantsVectors
     ? await describe([...tabs.map(subjectOf), ...groups.map(({ title }) => title)])
     : { vectors: new Map<string, Vector>() };
@@ -193,6 +197,14 @@ async function sortWindow(windowId: number, requested: boolean, recheck = false)
     const mistakes = placedByUs.filter((tab) => !movable.includes(tab) && isMisplaced(tab, groups, tabs, vectors));
     movable.push(...mistakes);
   }
+
+  // Asked to look again, so tabs need not have moved on, or been put there by us.
+  const groupOf = (tab: OpenTab) => groups.find(({ id }) => id === tab.groupId);
+  const outgrown = (recheck ? [...new Set([...movedOn, ...inOurGroups])] : movedOn).filter((tab) => {
+    const group = groupOf(tab);
+    return group !== undefined && hasOutgrown(tab, group, tabs, vectors);
+  });
+  movable.push(...outgrown.filter((tab) => !movable.includes(tab)));
 
   const { places, found } = assign(movable, tabs, groups, {
     detail: settings.detail,
@@ -226,10 +238,11 @@ async function sortWindow(windowId: number, requested: boolean, recheck = false)
 
   // Tabs that have gone to something else, but have no better group to go to.
   const moved = new Set([...plan.join, ...plan.create].flatMap(({ tabIds }) => tabIds));
-  for (const tab of movedOn) {
-    const group = groups.find(({ id }) => id === tab.groupId);
-    if (!group || moved.has(tab.id) || places.get(tab.id) === group.id) continue;
-    if (hasOutgrown(tab, group, tabs, vectors)) await release(tab.id);
+  let removed = 0;
+  for (const tab of outgrown) {
+    if (moved.has(tab.id) || places.get(tab.id) === tab.groupId) continue;
+    await release(tab.id);
+    removed++;
   }
 
   // If the user wants groups of one, leave them be.
@@ -238,7 +251,7 @@ async function sortWindow(windowId: number, requested: boolean, recheck = false)
   if (settings.nano && settings.detail === "projects") {
     refineSoon(windowId, recheck);
   }
-  return { sorted, problem };
+  return { sorted, removed, problem };
 }
 
 const MAX_NANO_TABS = 20;

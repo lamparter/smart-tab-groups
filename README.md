@@ -27,14 +27,16 @@ It tries the surest evidence first:
 
 Pages with no clear place are left ungrouped.
 
-Tabs are sorted shortly after they load, and whenever you click the extension's button. The popup that opens has the settings, and a **Sort this window** button to sort again.
+Tabs are sorted shortly after they load, and whenever you click the extension's button. The popup that opens has the settings, and a **Sort this window** button.
+
+Pressing **Sort this window** is more thorough. It looks again at every tab in the groups the extension made, including tabs you added yourself, and takes out any that clearly do not belong.
 
 ### What it leaves alone
 
 - A new group needs two related tabs by default. A single tab still joins a matching group that is already open.
 - When a group it made is down to one tab, that tab is ungrouped, unless you have set groups to start at one tab.
 - Groups made by you or by other extensions, such as Claude, are never renamed, recoloured or dissolved. Tabs are only added to one if its name is exactly that of a topic or project, such as Homework, and never to one called Claude.
-- Pinned tabs and tabs you put in a group yourself are not moved.
+- Pinned tabs are not moved. Neither are tabs you put in a group yourself, unless you press **Sort this window**.
 - Tabs the extension put in a broad group can move to a more specific one, so Travel can become Japan as you open more pages. Clicking the extension's button also corrects tabs it put in the wrong project.
 - If a tab the extension grouped goes to a page that clearly belongs elsewhere, such as from Sparx Maths to YouTube, it leaves the group. It stays if the new page is unclear.
 - If you take a tab out of a group, it stays out until it shows a different site or you click the extension's button.

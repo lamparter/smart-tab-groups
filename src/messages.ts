@@ -3,12 +3,15 @@ import type { Vector } from "./embedder.ts";
 export interface SortRequest {
   type: "sort";
   windowId: number;
-  /** Ask Gemini Nano again about tabs it has already considered. */
+  /** Look again at every tab in our groups, and ask Gemini Nano about unclear ones again. */
   recheck: boolean;
 }
 
 export interface SortResult {
+  /** How many tabs were put in a group. */
   sorted: number;
+  /** How many were taken out of one that did not suit them. */
+  removed: number;
   /** Why the language model could not help, if it was needed and failed. */
   problem?: string;
 }
