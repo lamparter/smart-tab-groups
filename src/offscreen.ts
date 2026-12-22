@@ -9,7 +9,9 @@ const MAX_THREADS = 4;
 const IDLE_MS = 5 * 60_000;
 
 // Threads need the isolation that the manifest's cross-origin policies turn on.
-ort.env.wasm.numThreads = crossOriginIsolated ? Math.min(MAX_THREADS, Math.ceil(navigator.hardwareConcurrency / 2)) : 1;
+const isSafeMode = new URLSearchParams(location.search).get("threads") === "1";
+ort.env.wasm.numThreads =
+  crossOriginIsolated && !isSafeMode ? Math.min(MAX_THREADS, Math.ceil(navigator.hardwareConcurrency / 2)) : 1;
 ort.env.wasm.wasmPaths = {
   wasm: chrome.runtime.getURL("ort-wasm-simd-threaded.wasm"),
   mjs: chrome.runtime.getURL("ort-wasm-simd-threaded.mjs"),

@@ -40,7 +40,7 @@ export function normalise(text: string): string {
 export function subjectOf(page: Page): string {
   const url = parseUrl(page);
   const search = SEARCH_PARAMETERS.map((name) => url?.searchParams.get(name)).find(Boolean);
-  if (search) return search.slice(0, 200);
+  if (search) return search.slice(0, 200).toWellFormed();
 
   const host = (url?.hostname ?? "").replace(/[^a-z0-9]/g, "");
   const parts = (page.title ?? "")
@@ -53,7 +53,7 @@ export function subjectOf(page: Page): string {
     const isSiteName = host.includes(words.join("")) || (words.length <= 2 && host.includes(words[0]!));
     return !words[0] || !isSiteName || words[0].length < 3;
   });
-  return (useful.length > 0 ? useful : parts).join(" - ").slice(0, 200);
+  return (useful.length > 0 ? useful : parts).join(" - ").slice(0, 200).toWellFormed();
 }
 
 function project(name: string | undefined): Project | null {

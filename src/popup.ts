@@ -23,7 +23,9 @@ function describe(response: SortResponse): string {
     response.sorted === 0
       ? "Nothing new to group."
       : `Grouped ${response.sorted} ${response.sorted === 1 ? "tab" : "tabs"}.`;
-  return response.smart ? result : `${result} The language model could not load, so only exact matches were used.`;
+  return response.problem
+    ? `${result} Only exact matches were used, because the language model failed: ${response.problem}`
+    : result;
 }
 
 sortButton.addEventListener("click", async () => {

@@ -5,7 +5,13 @@ export interface SortRequest {
   windowId: number;
 }
 
-export type SortResponse = { sorted: number; smart: boolean } | { error: string };
+export interface SortResult {
+  sorted: number;
+  /** Why the language model could not help, if it was needed and failed. */
+  problem?: string;
+}
+
+export type SortResponse = SortResult | { error: string };
 
 /** Work that needs a page rather than a service worker. */
 export type AiRequest =

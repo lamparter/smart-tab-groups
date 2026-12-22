@@ -1,7 +1,7 @@
 import { askAi } from "./ai.ts";
 import { assign, type Group, type OpenTab } from "./assign.ts";
 import type { Vector } from "./embedder.ts";
-import type { SortRequest, SortResponse } from "./messages.ts";
+import type { SortRequest, SortResponse, SortResult } from "./messages.ts";
 import { normalise, parseCustomProjects, parseUrl, subjectOf, type Page } from "./pages.ts";
 import { planWindow } from "./plan.ts";
 import { loadKnownProjects, loadSettings, onSettingsChanged, rememberProjects } from "./settings.ts";
@@ -47,16 +47,16 @@ async function whenTabsAreFree<T>(change: () => Promise<T>): Promise<T> {
   }
 }
 
-async function describe(texts: string[]): Promise<Map<string, Vector>> {
+async function describe(texts: string[]): Promise<{ vectors: Map<string, Vector>; problem?: string }> {
   const unique = [...new Set(texts.filter(Boolean))];
-  if (unique.length === 0) return new Map();
+  if (unique.length === 0) return { vectors: new Map() };
   try {
     const vectors = await askAi({ type: "embed", texts: unique });
-    return new Map(unique.map((text, index) => [text, vectors[index]!]));
+    return { vectors: new Map(unique.map((text, index) => [text, vectors[index]!])) };
   } catch (error) {
     // Addresses, project names and keywords still work without the model.
     console.warn("The language model is unavailable", error);
-    return new Map();
+    return { vectors: new Map(), problem: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -104,9 +104,8 @@ async function groupTabs(tabIds: number[], target: { groupId: number } | { windo
   return whenTabsAreFree(() => chrome.tabs.group({ ...options, tabIds: tabIds as [number, ...number[]] }));
 }
 
-/** Sorts one window. `smart` says whether the language model could help. */
-async function sortWindow(windowId: number, requested: boolean): Promise<{ sorted: number; smart: boolean }> {
-  const nothing = { sorted: 0, smart: true };
+async function sortWindow(windowId: number, requested: boolean): Promise<SortResult> {
+  const nothing: SortResult = { sorted: 0 };
   const window = await chrome.windows.get(windowId);
   if (window.type !== "normal") return nothing;
   const settings = await loadSettings();
@@ -117,9 +116,9 @@ async function sortWindow(windowId: number, requested: boolean): Promise<{ sorte
     loadKnownProjects(),
   ]);
   const wantsVectors = settings.detail === "projects" && movable.length > 0;
-  const vectors = wantsVectors
+  const { vectors, problem } = wantsVectors
     ? await describe([...tabs.map(subjectOf), ...groups.map(({ title }) => title)])
-    : new Map<string, Vector>();
+    : { vectors: new Map<string, Vector>() };
 
   const { places, found } = assign(movable, tabs, groups, {
     detail: settings.detail,
@@ -151,7 +150,7 @@ async function sortWindow(windowId: number, requested: boolean): Promise<{ sorte
   if (settings.nano && settings.detail === "projects") {
     void refine(windowId).catch((error: unknown) => console.debug("Could not refine window", windowId, error));
   }
-  return { sorted, smart: !wantsVectors || vectors.size > 0 };
+  return { sorted, problem };
 }
 
 const MAX_NANO_TABS = 20;

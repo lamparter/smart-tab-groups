@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Smart Tab Groups",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Sorts open tabs into colour-coded groups for each of your projects and topics, using AI that runs on your device.",
   "minimum_chrome_version": "123",
   "permissions": ["tabs", "tabGroups", "storage", "offscreen"],

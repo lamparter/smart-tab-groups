@@ -47,6 +47,7 @@ button:disabled {
 #status {
   min-height: 1.4em;
   margin: 8px 0;
+  overflow-wrap: anywhere;
   color: var(--muted);
 }
 
