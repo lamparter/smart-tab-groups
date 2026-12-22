@@ -1,12 +1,6 @@
 # smart-tab-groups
 
-A Chrome extension that sorts your open tabs into broad, colour-coded tab groups.
-
-| Group | Colour | Group | Colour | Group | Colour |
-| --- | --- | --- | --- | --- | --- |
-| Homework | Blue | Social | Pink | Gaming | Purple |
-| Coding | Green | Shopping | Orange | Travel | Cyan |
-| Entertainment | Red | News | Yellow | Work | Grey |
+A Chrome extension that sorts your open tabs into colour-coded groups for each of your projects, using AI that runs on your device.
 
 ## Install
 
@@ -17,17 +11,40 @@ npm install
 npm run build
 ```
 
+The first build downloads a 23 MB language model ([all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2), Apache-2.0) and checks it against a known checksum.
+
 Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the `dist` folder.
 
 ## How it sorts
 
-- Tabs are sorted shortly after they load. You can turn this off in the popup and use **Sort this window** instead.
-- A new group needs two related tabs by default. A single tab still joins a matching group that is already open, including one you made yourself.
-- Pages with no clear topic are left ungrouped, as are pinned tabs.
-- Tabs already in a group are never moved. If you take a tab out of a group, it stays out until you press **Sort this window**.
-- Every group in a window gets a different colour. If a topic's usual colour is taken, it uses another one. Chrome only has nine group colours, so once all nine are in use no more groups are created.
+It tries the surest evidence first:
 
-Topics are worked out from each tab's title and address, entirely on your device. Nothing is sent anywhere.
+1. **Your own list.** Projects you describe under **My projects** in the popup, such as `Garden: raised beds, rhs.org.uk`.
+2. **Addresses.** GitHub, GitLab, Vercel, Netlify, Cloudflare Pages, Figma, Trello, Linear, Jira and Firebase addresses name the project, so a repository and its deployment share a group.
+3. **Names in titles.** A page called "Fix smart-tab-groups build" joins that project.
+4. **Meaning.** The language model compares titles, so documentation and research can join the project they are about. It also makes a new group when three or more pages share a subject.
+5. **Broad topics.** Whatever is left goes to Homework, Entertainment, Social, Shopping, News, Gaming, Travel or Work.
+
+Pages with no clear place are left ungrouped.
+
+### What it leaves alone
+
+- A new group needs two related tabs by default. A single tab still joins a matching group that is already open, including one you made yourself.
+- Pinned tabs and tabs already in a group are not moved. The exception is **Sort this window**, which can split a broad group that the extension made into projects.
+- If you take a tab out of a group, it stays out until it shows a different site or you press **Sort this window**.
+- If you rename a project's group, the new name is remembered.
+
+### Colours
+
+Every group in a window gets a different colour. Topics have fixed colours, and a project aims for the same colour each time. Chrome only has nine group colours, so once all nine are in use no more groups are created.
+
+### Gemini Nano
+
+Turning on **Use Gemini Nano** in the popup lets [Chrome's built-in model](https://developer.chrome.com/docs/ai/get-started) place tabs that are still unclear and give better names to groups made from a shared subject. It works in the background after the fast sort. Chrome downloads the model once, and needs 22 GB of free space and a fairly powerful computer.
+
+## Privacy
+
+Titles and addresses are only processed on your device, and the extension's security policy blocks it from connecting to anything else. It stores your settings and the names of up to 100 recent projects in Chrome's local extension storage.
 
 ## Development
 
@@ -37,4 +54,7 @@ npm run typecheck
 npm test
 ```
 
-To change the topics, sites, keywords or colours, edit [`src/topics.ts`](src/topics.ts).
+- [`src/topics.ts`](src/topics.ts): broad topics, with their sites, keywords and colours
+- [`src/pages.ts`](src/pages.ts): how projects are recognised from addresses and titles
+- [`src/assign.ts`](src/assign.ts): the order of evidence above
+- [`src/similarity.ts`](src/similarity.ts): how alike two pages must be, checked by [`test/accuracy.test.ts`](test/accuracy.test.ts)
