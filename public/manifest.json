@@ -3,7 +3,7 @@
   "name": "Smart Tab Groups",
   "version": "1.0.0",
   "description": "Sorts open tabs into broad, colour-coded tab groups such as Homework, Coding and Shopping.",
-  "minimum_chrome_version": "120",
+  "minimum_chrome_version": "123",
   "permissions": ["tabs", "tabGroups", "storage"],
   "background": {
     "service_worker": "background.js",

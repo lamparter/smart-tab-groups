@@ -6,7 +6,7 @@ const options = {
   outdir: "dist",
   bundle: true,
   format: "esm",
-  target: "chrome120",
+  target: "chrome123",
   logLevel: "info",
 };
 
