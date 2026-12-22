@@ -30,7 +30,8 @@ Pages with no clear place are left ungrouped.
 ### What it leaves alone
 
 - A new group needs two related tabs by default. A single tab still joins a matching group that is already open, including one you made yourself.
-- Pinned tabs and tabs already in a group are not moved. The exception is **Sort this window**, which can split a broad group that the extension made into projects.
+- Pinned tabs and tabs you put in a group yourself are not moved.
+- Tabs the extension put in a broad group can move to a more specific one, so Travel can become Japan as you open more pages. **Sort this window** also corrects tabs it put in the wrong project.
 - If you take a tab out of a group, it stays out until it shows a different site or you press **Sort this window**.
 - If you rename a project's group, the new name is remembered.
 
@@ -40,7 +41,7 @@ Every group in a window gets a different colour. Topics have fixed colours, and 
 
 ### Gemini Nano
 
-Turning on **Use Gemini Nano** in the popup lets [Chrome's built-in model](https://developer.chrome.com/docs/ai/get-started) place tabs that are still unclear and give better names to groups made from a shared subject. It works in the background after the fast sort.
+Turning on **Use Gemini Nano** in the popup lets [Chrome's built-in model](https://developer.chrome.com/docs/ai/get-started) place tabs that are still unclear and give better names to groups made from a shared subject. Its choices are checked against the fast model, and refused if the tab has nothing in common with the group. It works in the background after the fast sort.
 
 It uses a lot of power, so by default it only runs while your computer is plugged in. It also waits for a quiet moment with at least three unclear tabs, and asks about each tab once. **Sort this window** makes it look again straight away.
 Chrome downloads the model once, and needs 22 GB of free space and a fairly powerful computer.

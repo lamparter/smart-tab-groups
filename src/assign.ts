@@ -4,7 +4,7 @@ import {
   identifyLocalServer, identifyProject, matchesCustomProject, mentions, normalise, subjectOf,
   type CustomProject, type Page, type Project,
 } from "./pages.ts";
-import { closest, cluster, nameCluster } from "./similarity.ts";
+import { closest, cluster, fit, nameCluster } from "./similarity.ts";
 import { ALL_COLOURS, TOPICS, type Colour, type Topic } from "./topics.ts";
 
 export type Detail = "projects" | "topics";
@@ -48,6 +48,8 @@ const PROJECT_TOPICS = ["Coding", "Work"];
 const OTHER_TOPIC_JOIN_SCORE = 0.5;
 /** Pages that joined by resemblance can vouch for others, but only for close ones. */
 const SECOND_PASS_JOIN_SCORE = 0.5;
+/** Below this, a page has nothing to do with a group. */
+const UNRELATED_SCORE = 0.15;
 
 /** The same project gets the same colour every time. */
 function coloursFor(key: string): Colour[] {
@@ -89,6 +91,46 @@ export function groupFor(bucket: Bucket, groups: Group[]): Group | undefined {
     groups.find((group) => normalise(group.title) === normalise(bucket.name)) ??
     groups.find((group) => topicOfGroup(group) && `topic:${topicOfGroup(group)!.name}` === bucket.key)
   );
+}
+
+/** Whether a tab names the project or subject of the group it is in. */
+function isProven(tab: OpenTab, group: Group): boolean {
+  return (
+    (group.madeFor !== undefined && identifyProject(tab)?.key === group.madeFor) ||
+    mentions(tab, { key: "", name: group.title })
+  );
+}
+
+/**
+ * Vectors for what a group is about: its title, and the tabs that prove they
+ * belong if there are any. Otherwise wrong tabs would vouch for each other.
+ */
+function essenceOf(group: Group, tabs: OpenTab[], vectors: Map<string, Vector>, except?: OpenTab): Vector[] {
+  const members = tabs.filter((tab) => tab.groupId === group.id && tab.id !== except?.id);
+  const proven = members.filter((tab) => isProven(tab, group));
+  return [group.title, ...(proven.length > 0 ? proven : members).map(subjectOf)]
+    .map((text) => vectors.get(text))
+    .filter((vector) => vector !== undefined);
+}
+
+/**
+ * Whether it is believable that a tab belongs in a group. Used to check Gemini
+ * Nano, which tends to pick the only group on offer however wrong it is.
+ */
+export function couldBelong(tab: OpenTab, group: Group, tabs: OpenTab[], vectors: Map<string, Vector>): boolean {
+  const topic = classify(tab);
+  if (topic && !PROJECT_TOPICS.includes(topic.name) && topicOfGroup(group) !== topic) return false;
+  const vector = vectors.get(subjectOf(tab));
+  return vector !== undefined && fit(vector, essenceOf(group, tabs, vectors, tab)) >= UNRELATED_SCORE;
+}
+
+/** Whether a tab has nothing in common with the group it is in. */
+export function isMisplaced(tab: OpenTab, groups: Group[], tabs: OpenTab[], vectors: Map<string, Vector>): boolean {
+  const group = groups.find(({ id }) => id === tab.groupId);
+  const vector = vectors.get(subjectOf(tab));
+  if (!group || !vector || topicOfGroup(group) || isProven(tab, group)) return false;
+  const others = essenceOf(group, tabs, vectors, tab);
+  return others.length > 0 && fit(vector, others) < UNRELATED_SCORE;
 }
 
 export interface Assignment {
@@ -139,7 +181,9 @@ export function assign(movable: OpenTab[], all: OpenTab[], groups: Group[], opti
     const joinClosest = (provenOnly: boolean, lowest?: number) => {
       const candidates = new Map<number | Bucket, OpenTab[]>();
       for (const group of groups) {
-        if (!topicOfGroup(group)) candidates.set(group.id, all.filter((tab) => tab.groupId === group.id));
+        if (!topicOfGroup(group)) {
+          candidates.set(group.id, all.filter((tab) => tab.groupId === group.id && !movable.includes(tab)));
+        }
       }
       for (const [tabId, value] of places) {
         const tab = movable.find(({ id }) => id === tabId)!;
@@ -150,8 +194,9 @@ export function assign(movable: OpenTab[], all: OpenTab[], groups: Group[], opti
         const titleVector = vectors.get(group?.title ?? "");
         // Judge by the project's own pages if there are any, so that a group
         // does not drift away from its subject one loose match at a time.
-        const proven = tabs.filter((tab) => group?.madeFor && identifyProject(tab)?.key === group.madeFor);
-        const judges = provenOnly && proven.length > 0 ? proven : tabs;
+        const proven = tabs.filter((tab) => group && isProven(tab, group));
+        const judges =
+          provenOnly && proven.length > 0 ? proven : tabs.filter((tab) => !isMisplaced(tab, groups, all, vectors));
         return { value, vectors: [...vectorsOf(judges), ...(titleVector ? [titleVector] : [])] };
       });
       for (const tab of unplaced()) {
@@ -196,6 +241,18 @@ export function assign(movable: OpenTab[], all: OpenTab[], groups: Group[], opti
     // "Coding" says nothing useful once projects have groups of their own.
     if (group) places.set(tab.id, group.id);
     else if (options.detail === "topics" || topic.name !== "Coding") places.set(tab.id, bucket);
+  }
+
+  // A page with no topic of its own can still closely match a broad group.
+  if (options.detail === "projects") {
+    const broad = groups
+      .filter(topicOfGroup)
+      .map((group) => ({ value: group.id, vectors: essenceOf(group, all, vectors) }));
+    for (const tab of unplaced()) {
+      const vector = vectors.get(subjectOf(tab));
+      const choice = vector && tab.groupId === undefined ? closest(vector, broad, SECOND_PASS_JOIN_SCORE) : null;
+      if (choice !== null) places.set(tab.id, choice);
+    }
   }
 
   return { places, found: [...found.values()] };

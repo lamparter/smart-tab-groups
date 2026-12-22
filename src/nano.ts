@@ -76,7 +76,7 @@ export async function placeTabs(groups: NanoGroup[], tabs: string[]): Promise<(n
       ...tabs.map((title, index) => `${index + 1}. ${JSON.stringify(title)}`),
       "",
       "For each ungrouped tab in order, give the number of the group it clearly belongs to.",
-      "Give 0 if it is unrelated or you are unsure.",
+      "Give 0 if it is unrelated or you are unsure. Many tabs belong to none of the groups, even if there is only one.",
     ].join("\n"),
     {
       type: "array",

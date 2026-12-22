@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import * as ort from "onnxruntime-web/wasm";
-import { assign, type OpenTab } from "../src/assign.ts";
+import { assign, couldBelong, isMisplaced, type Group, type OpenTab } from "../src/assign.ts";
 import { Embedder } from "../src/embedder.ts";
 import { subjectOf } from "../src/pages.ts";
 
@@ -49,6 +49,9 @@ const WINDOW: Record<string, [title: string, url: string][]> = {
   ],
 };
 
+let loading: Promise<Embedder> | undefined;
+const getEmbedder = () => (loading ??= loadEmbedder());
+
 async function loadEmbedder() {
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmBinary = await readFile(fileURLToPath(import.meta.resolve("onnxruntime-web/ort-wasm-simd-threaded.wasm")));
@@ -61,7 +64,7 @@ async function loadEmbedder() {
 }
 
 test("sorts a realistic window", { skip: !existsSync(MODEL) && "model not downloaded" }, async (context) => {
-  const embedder = await loadEmbedder();
+  const embedder = await getEmbedder();
   const tabs = Object.entries(WINDOW).flatMap(([group, pages]) => pages.map(([title, url]) => ({ group, title, url })));
   const open: OpenTab[] = tabs.map(({ title, url }, id) => ({ id, title, url }));
   const subjects = open.map(subjectOf);
@@ -82,4 +85,42 @@ test("sorts a realistic window", { skip: !existsSync(MODEL) && "model not downlo
   });
   const expected = tabs.map(({ title, group }) => `${title} -> ${group}`);
   assert.deepEqual(actual, expected);
+});
+
+test("keeps a trip apart from the only project open", { skip: !existsSync(MODEL) && "model not downloaded" }, async () => {
+  const group: Group = { id: 9, title: "smart-tab-groups", colour: "red", madeFor: "project:smart-tab-groups" };
+  const page = (id: number, title: string, url: string, groupId?: number): OpenTab => ({ id, title, url, groupId });
+  const project = [
+    page(1, "lamparter/smart-tab-groups", "https://github.com/lamparter/smart-tab-groups", 9),
+    page(2, "smart-tab-groups · Projects | Hackatime", "https://hackatime.hackclub.com/projects/smart-tab-groups", 9),
+  ];
+  const trip = [
+    page(3, "Direct flights to Japan | Book now | Virgin Atlantic", "https://www.virginatlantic.com/japan"),
+    page(4, "Japan Airlines (JAL) - Flight tickets, Reservations", "https://www.jal.co.jp/uk/en/"),
+    page(5, "What to do in japan january 2027 - Google Search", "https://www.google.com/search?q=What+to+do+in+japan+january+2027"),
+  ];
+  const subjects = [group.title, ...[...project, ...trip].map(subjectOf)];
+  const embedded = await (await getEmbedder()).embed(subjects);
+  const vectors = new Map(subjects.map((subject, index) => [subject, embedded[index]!]));
+  const options = { detail: "projects" as const, minTabs: 2, custom: [], known: [], vectors };
+  const names = (movable: OpenTab[], groups: Group[], all = [...project, ...movable]) =>
+    [...assign(movable, all, groups, options).places.values()].map((place) => (typeof place === "number" ? place : place.name));
+
+  // Gemini Nano's suggestion to put them in the project is refused.
+  for (const tab of trip) assert.equal(couldBelong(tab, group, [...project, ...trip], vectors), false, tab.title);
+  assert.deepEqual(names(trip, [group]), ["Japan", "Japan", "Japan"]);
+
+  // A broad group becomes specific when a third related page opens.
+  const travel: Group = { id: 8, title: "Travel", colour: "cyan", madeFor: "topic:Travel" };
+  const opened = trip.map((tab, index) => (index < 2 ? { ...tab, groupId: 8 } : tab));
+  assert.deepEqual(names(opened, [group, travel]), ["Japan", "Japan", "Japan"]);
+  // If the first two were put there by the user, the third joins them instead.
+  assert.deepEqual(names([trip[2]!], [group, travel], [...project, ...opened]), [8]);
+
+  // Tabs already in the wrong group are recognised, and the right ones are not.
+  const wrong = trip.slice(0, 2).map((tab) => ({ ...tab, groupId: 9 }));
+  const all = [...project, ...wrong, trip[2]!];
+  assert.deepEqual(all.filter((tab) => isMisplaced(tab, [group], all, vectors)), wrong);
+  // They do not drag a third page in after them.
+  assert.deepEqual(names([trip[2]!], [group], all), []);
 });

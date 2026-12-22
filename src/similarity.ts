@@ -18,10 +18,16 @@ export function centre(vectors: Vector[]): Vector {
 }
 
 /**
- * Finds the clearly closest option, or null if none is close enough. An option
- * scores by its average or its single closest page, whichever is better, so
- * that dull pages such as "Issues" do not hide the relevant ones.
+ * How well a page fits a group: its likeness to the group's average or to its
+ * single closest page, whichever is better, so that dull pages such as
+ * "Issues" do not hide the relevant ones.
  */
+export function fit(vector: Vector, group: Vector[]): number {
+  if (group.length === 0) return 0;
+  return Math.max(...[centre(group), ...group].map((other) => similarity(vector, other)));
+}
+
+/** Finds the clearly closest option, or null if none is close enough. */
 export function closest<T>(
   vector: Vector,
   options: { value: T; vectors: Vector[] }[],
@@ -31,7 +37,7 @@ export function closest<T>(
     .filter(({ vectors }) => vectors.length > 0)
     .map(({ value, vectors }) => ({
       value,
-      score: Math.max(...[centre(vectors), ...vectors].map((other) => similarity(vector, other))),
+      score: fit(vector, vectors),
     }))
     .sort((a, b) => b.score - a.score);
   const [best, second] = ranked;
