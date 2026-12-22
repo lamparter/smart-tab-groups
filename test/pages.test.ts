@@ -44,6 +44,8 @@ const subjects: [title: string, url: string, subject: string][] = [
   ["x - Google Search", "https://www.google.com/search?q=chrome+tab+groups", "chrome tab groups"],
   ["css - Centre a div - Stack Overflow", "https://stackoverflow.com/q/1", "css - Centre a div"],
   ["YouTube", "https://www.youtube.com/", "YouTube"],
+  ["Deployments - Vercel", "https://vercel.com/me/recipe-box/deployments", "recipe-box - Deployments"],
+  ["Issues · me/recipe-box", "https://github.com/me/recipe-box/issues", "Issues - me/recipe-box"],
 ];
 for (const [title, url, subject] of subjects) {
   test(`subject of "${title}"`, () => assert.equal(subjectOf({ title, url }), subject));

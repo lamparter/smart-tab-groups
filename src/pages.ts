@@ -53,7 +53,11 @@ export function subjectOf(page: Page): string {
     const isSiteName = host.includes(words.join("")) || (words.length <= 2 && host.includes(words[0]!));
     return !words[0] || !isSiteName || words[0].length < 3;
   });
-  return (useful.length > 0 ? useful : parts).join(" - ").slice(0, 200).toWellFormed();
+  const subject = (useful.length > 0 ? useful : parts).join(" - ");
+  // "Issues" or "Settings" alone could be about anything, so say whose it is.
+  const name = identifyProject(page)?.name;
+  const isBare = name && !normalise(subject).includes(normalise(name));
+  return (isBare ? `${name} - ${subject}` : subject).slice(0, 200).toWellFormed();
 }
 
 function project(name: string | undefined): Project | null {

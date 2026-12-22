@@ -23,6 +23,7 @@ const WINDOW: Record<string, [title: string, url: string][]> = {
   "weather-station": [
     ["lamparter/weather-station: Raspberry Pi weather station", "https://github.com/lamparter/weather-station"],
     ["Pull requests · lamparter/weather-station", "https://github.com/lamparter/weather-station/pulls"],
+    ["Issues", "https://gitlab.com/lamparter/weather-station/issues"],
     ["Grafana dashboard for temperature and humidity data", "https://grafana.com/dashboards/1"],
     ["Raspberry Pi temperature sensor wiring guide", "https://pimylifeup.com/sensor"],
   ],
@@ -39,6 +40,7 @@ const WINDOW: Record<string, [title: string, url: string][]> = {
     ["Things to do in Tokyo", "https://www.tripadvisor.co.uk/tokyo"],
   ],
   "": [
+    ["Another oddity", "https://www.example.com/oddity"],
     ["Banana bread recipe", "https://www.example.com/bread"],
     ["How to centre a div - Stack Overflow", "https://stackoverflow.com/questions/2"],
     ["Inbox (3) - Gmail", "https://mail.google.com/mail/u/0/"],
