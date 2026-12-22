@@ -28,6 +28,12 @@ export async function nanoStatus(): Promise<NanoStatus> {
   return (await api()?.availability(OPTIONS)) ?? "unavailable";
 }
 
+/** Whether the computer is plugged in. Those without a battery always are. */
+export async function isPluggedIn(): Promise<boolean> {
+  const { getBattery } = navigator as Navigator & { getBattery?: () => Promise<{ charging: boolean }> };
+  return (await getBattery?.call(navigator))?.charging ?? true;
+}
+
 /** Must be called from a click if the model is not downloaded yet. */
 export async function downloadNano(onProgress: (fraction: number) => void): Promise<void> {
   const session = await api()!.create({

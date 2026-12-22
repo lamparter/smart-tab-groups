@@ -1,7 +1,7 @@
 import * as ort from "onnxruntime-web/wasm";
 import { Embedder } from "./embedder.ts";
 import type { AiRequest, AiResponse } from "./messages.ts";
-import { nameGroup, placeTabs } from "./nano.ts";
+import { isPluggedIn, nameGroup, placeTabs } from "./nano.ts";
 
 const MODEL = "models/all-MiniLM-L6-v2";
 const MAX_THREADS = 4;
@@ -41,6 +41,8 @@ async function run(request: AiRequest): Promise<unknown> {
       return placeTabs(request.groups, request.tabs);
     case "name":
       return nameGroup(request.titles);
+    case "power":
+      return isPluggedIn();
   }
 }
 
@@ -49,7 +51,7 @@ let idle: ReturnType<typeof setTimeout> | undefined;
 
 chrome.runtime.onMessage.addListener(
   (request: AiRequest, _sender, respond: (response: AiResponse<unknown>) => void) => {
-    if (!["embed", "place", "name"].includes(request.type)) return;
+    if (!["embed", "place", "name", "power"].includes(request.type)) return;
     clearTimeout(idle);
     active++;
     run(request)

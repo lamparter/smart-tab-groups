@@ -1,5 +1,5 @@
 import type { SortRequest, SortResponse } from "./messages.ts";
-import { downloadNano, nanoStatus } from "./nano.ts";
+import { downloadNano, isPluggedIn, nanoStatus } from "./nano.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 
 function element<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -15,6 +15,8 @@ const detail = element("detail", HTMLSelectElement);
 const minTabs = element("min-tabs", HTMLSelectElement);
 const nano = element("nano", HTMLInputElement);
 const nanoNote = element("nano-status", HTMLParagraphElement);
+const batteryRow = element("battery-row", HTMLLabelElement);
+const nanoOnBattery = element("nano-battery", HTMLInputElement);
 const projects = element("projects", HTMLTextAreaElement);
 
 function describe(response: SortResponse): string {
@@ -54,7 +56,8 @@ projects.addEventListener("input", () => {
 });
 
 async function showNano(): Promise<void> {
-  const available = await nanoStatus();
+  const [available, pluggedIn] = await Promise.all([nanoStatus(), isPluggedIn()]);
+  batteryRow.hidden = !nano.checked || available === "unavailable";
   nano.disabled = available === "unavailable";
   nanoNote.textContent = {
     unavailable: "Not available in this browser or on this computer.",
@@ -62,11 +65,20 @@ async function showNano(): Promise<void> {
     downloading: "Chrome is downloading the model. Turn this on to follow its progress.",
     available: "Places unclear tabs and names groups, on your device.",
   }[available];
+  if (available === "available" && nano.checked && !nanoOnBattery.checked) {
+    nanoNote.textContent = pluggedIn ? "On, and pauses on battery." : "Paused until you plug in.";
+  }
 }
+
+nanoOnBattery.addEventListener("change", async () => {
+  await saveSettings({ nanoOnBattery: nanoOnBattery.checked });
+  await showNano();
+});
 
 nano.addEventListener("change", async () => {
   if (!nano.checked) {
     await saveSettings({ nano: false });
+    await showNano();
     return;
   }
   nano.disabled = true;
@@ -89,5 +101,6 @@ automatic.checked = settings.automatic;
 detail.value = settings.detail;
 minTabs.value = String(settings.minTabs);
 nano.checked = settings.nano;
+nanoOnBattery.checked = settings.nanoOnBattery;
 projects.value = settings.projects;
 await showNano();

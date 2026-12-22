@@ -22,10 +22,12 @@ interface Memory {
   madeFor: Record<string, string>;
   /** Tab ID -> the site it showed when the user took it out of a group. */
   removedFrom: Record<string, string>;
+  /** What Gemini Nano has already been asked, so it is not asked again. */
+  asked: string[];
 }
 
 async function loadMemory(): Promise<Memory> {
-  return chrome.storage.session.get<Memory>({ madeFor: {}, removedFrom: {} });
+  return chrome.storage.session.get<Memory>({ madeFor: {}, removedFrom: {}, asked: [] });
 }
 
 // Run one job at a time, so that two sorts never act on the same tabs.
@@ -148,31 +150,62 @@ async function sortWindow(windowId: number, requested: boolean): Promise<SortRes
   }
 
   if (settings.nano && settings.detail === "projects") {
-    void refine(windowId).catch((error: unknown) => console.debug("Could not refine window", windowId, error));
+    refineSoon(windowId, requested);
   }
   return { sorted, problem };
 }
 
 const MAX_NANO_TABS = 20;
 const MAX_NANO_TITLES = 6;
-/** What Gemini Nano has already been asked, so it is not asked again. */
-const asked = new Set<string>();
+/** Each use wakes the graphics card, so wait for a few tabs and a quiet moment. */
+const MIN_NANO_TABS = 3;
+const NANO_QUIET_MS = 20_000;
+const MAX_REMEMBERED_QUESTIONS = 500;
+
+const refining = new Map<number, ReturnType<typeof setTimeout>>();
+
+function refineSoon(windowId: number, requested: boolean): void {
+  clearTimeout(refining.get(windowId));
+  const start = () => {
+    refining.delete(windowId);
+    refine(windowId, requested).catch((error: unknown) => console.debug("Could not refine window", windowId, error));
+  };
+  refining.set(windowId, setTimeout(start, requested ? 0 : NANO_QUIET_MS));
+}
 
 /**
  * Has Gemini Nano name new groups and place unclear tabs. It takes seconds, so
  * it runs after the fast sort, outside the queue, and rechecks before acting.
  */
-async function refine(windowId: number): Promise<void> {
-  const { madeFor } = await loadMemory();
+async function refine(windowId: number, requested: boolean): Promise<void> {
+  const { madeFor, asked: remembered } = await loadMemory();
+  const asked = new Set(remembered);
+  const isNew = (question: string) => requested || !asked.has(question);
   const before = await readWindow(windowId, false);
   const titlesIn = (groupId: number) =>
     before.tabs.filter((tab) => tab.groupId === groupId).map(subjectOf).slice(0, MAX_NANO_TITLES);
 
-  for (const group of before.groups) {
-    const question = `name ${group.id}`;
-    // Only replace the name we gave it, never one the user chose.
-    if (madeFor[group.id] !== `cluster:${normalise(group.title)}` || asked.has(question)) continue;
-    asked.add(question);
+  // Only replace names we gave, never one the user chose.
+  const nameQuestion = (group: Group) => `name ${group.id}`;
+  const unnamed = before.groups.filter(
+    (group) => madeFor[group.id] === `cluster:${normalise(group.title)}` && isNew(nameQuestion(group)),
+  );
+  const placeQuestion = (tab: OpenTab) => `place ${tab.id} ${subjectOf(tab)}`;
+  const isWorthwhile = (tabs: OpenTab[]) =>
+    before.groups.some(({ title }) => title) && tabs.length >= (requested ? 1 : MIN_NANO_TABS);
+  let unclear = before.movable.filter((tab) => isNew(placeQuestion(tab))).slice(0, MAX_NANO_TABS);
+  if (!isWorthwhile(unclear)) unclear = [];
+  if (unnamed.length === 0 && unclear.length === 0) return;
+
+  // Nothing is marked as asked while on battery, so it is all done later.
+  const { nanoOnBattery } = await loadSettings();
+  if (!nanoOnBattery && !(await askAi({ type: "power" }))) return;
+
+  // Chrome often restarts this worker, so remember across restarts.
+  for (const question of [...unnamed.map(nameQuestion), ...unclear.map(placeQuestion)]) asked.add(question);
+  await chrome.storage.session.set({ asked: [...asked].slice(-MAX_REMEMBERED_QUESTIONS) });
+
+  for (const group of unnamed) {
     const name = await askAi({ type: "name", titles: titlesIn(group.id) });
     if (!name) continue;
     await enqueue(async () => {
@@ -181,13 +214,8 @@ async function refine(windowId: number): Promise<void> {
     });
   }
 
+  if (unclear.length === 0) return;
   const groups = before.groups.filter(({ title }) => title);
-  const names = groups.map(({ title }) => title).join("\n");
-  const questionFor = (tab: OpenTab) => `place ${tab.id}\n${subjectOf(tab)}\n${names}`;
-  const unclear = before.movable.filter((tab) => !asked.has(questionFor(tab))).slice(0, MAX_NANO_TABS);
-  if (groups.length === 0 || unclear.length === 0) return;
-  for (const tab of unclear) asked.add(questionFor(tab));
-
   const answers = await askAi({
     type: "place",
     groups: groups.map(({ id, title }) => ({ name: title, titles: titlesIn(id) })),

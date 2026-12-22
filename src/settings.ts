@@ -12,9 +12,18 @@ export interface Settings {
   projects: string;
   /** Let Chrome's built-in Gemini Nano place unclear tabs and name groups. */
   nano: boolean;
+  /** Let Gemini Nano run on battery power too. */
+  nanoOnBattery: boolean;
 }
 
-const DEFAULTS: Settings = { automatic: true, detail: "projects", minTabs: 2, projects: "", nano: false };
+const DEFAULTS: Settings = {
+  automatic: true,
+  detail: "projects",
+  minTabs: 2,
+  projects: "",
+  nano: false,
+  nanoOnBattery: false,
+};
 const MAX_KNOWN_PROJECTS = 100;
 
 export async function loadSettings(): Promise<Settings> {

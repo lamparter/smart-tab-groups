@@ -1,6 +1,6 @@
 {
   "name": "smart-tab-groups",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "description": "A Chrome extension that sorts open tabs into broad, colour-coded tab groups.",
   "license": "MIT",

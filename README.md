@@ -40,7 +40,10 @@ Every group in a window gets a different colour. Topics have fixed colours, and 
 
 ### Gemini Nano
 
-Turning on **Use Gemini Nano** in the popup lets [Chrome's built-in model](https://developer.chrome.com/docs/ai/get-started) place tabs that are still unclear and give better names to groups made from a shared subject. It works in the background after the fast sort. Chrome downloads the model once, and needs 22 GB of free space and a fairly powerful computer.
+Turning on **Use Gemini Nano** in the popup lets [Chrome's built-in model](https://developer.chrome.com/docs/ai/get-started) place tabs that are still unclear and give better names to groups made from a shared subject. It works in the background after the fast sort.
+
+It uses a lot of power, so by default it only runs while your computer is plugged in. It also waits for a quiet moment with at least three unclear tabs, and asks about each tab once. **Sort this window** makes it look again straight away.
+Chrome downloads the model once, and needs 22 GB of free space and a fairly powerful computer.
 
 ## Privacy
 

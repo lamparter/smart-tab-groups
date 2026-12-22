@@ -58,6 +58,10 @@ label {
   min-height: 36px;
 }
 
+label[hidden] {
+  display: none;
+}
+
 select {
   padding: 4px;
   font: inherit;
