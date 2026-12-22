@@ -1,14 +1,19 @@
 {
   "manifest_version": 3,
   "name": "Smart Tab Groups",
-  "version": "1.0.0",
-  "description": "Sorts open tabs into broad, colour-coded tab groups such as Homework, Coding and Shopping.",
+  "version": "2.0.0",
+  "description": "Sorts open tabs into colour-coded groups for each of your projects and topics, using AI that runs on your device.",
   "minimum_chrome_version": "123",
-  "permissions": ["tabs", "tabGroups", "storage"],
+  "permissions": ["tabs", "tabGroups", "storage", "offscreen"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self'"
+  },
+  "cross_origin_embedder_policy": { "value": "require-corp" },
+  "cross_origin_opener_policy": { "value": "same-origin" },
   "action": {
     "default_title": "Smart Tab Groups",
     "default_popup": "popup.html"

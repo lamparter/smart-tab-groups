@@ -1,13 +1,13 @@
 {
   "name": "smart-tab-groups",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "A Chrome extension that sorts open tabs into broad, colour-coded tab groups.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "watch": "node scripts/build.mjs --watch",
+    "build": "npm run -s fetch-model && node scripts/build.mjs",
+    "watch": "npm run -s fetch-model && node scripts/build.mjs --watch",
     "typecheck": "tsc",
     "test": "node --test \"test/*.test.ts\"",
     "fetch-model": "node scripts/fetch-model.mjs"
